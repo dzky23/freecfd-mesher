@@ -39,6 +39,7 @@ Everything needed (including `gmsh-4.15.dll`) is inside. Start **FreeCFD Mesher*
 ## Command line
 
 ```text
+freecfd-mesh intro                                   # a live lattice-Boltzmann flow behind the logo
 freecfd-mesh probe                                   # is Gmsh found?
 freecfd-mesh check part.stl --repair                 # report, write part_repaired.stl
 freecfd-mesh mesh car.stl --layers 8 -f openfoam     # one-shot: wind tunnel + prism layers

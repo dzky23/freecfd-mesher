@@ -3,6 +3,8 @@
 //! The GUI uses `freecfd-mesh run <project> --json` as its meshing worker, so
 //! every mesh the GUI makes can be reproduced from the command line.
 
+mod intro;
+
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use fcm_core::intent::{self, IntentBackend};
@@ -12,7 +14,12 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
-#[command(name = "freecfd-mesh", version, about = "FreeCFD Mesher: 2D, shell and volume meshes for CFD, FEM and multiphysics")]
+#[command(
+    name = "freecfd-mesh",
+    version,
+    about = "FreeCFD Mesher: 2D, shell and volume meshes for CFD, FEM and multiphysics",
+    before_help = intro::banner()
+)]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
@@ -99,6 +106,12 @@ enum Cmd {
     },
     /// Show which meshing backends are available.
     Probe,
+    /// Play the intro: a live lattice-Boltzmann flow behind the logo.
+    Intro {
+        /// Keep the flow running until a key is pressed.
+        #[arg(long = "loop")]
+        looping: bool,
+    },
 }
 
 fn parse_format(s: &str) -> Result<ExportFormat> {
@@ -293,6 +306,7 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
+        Cmd::Intro { looping } => intro::run(looping),
         Cmd::Probe => {
             for b in fcm_engine::backends() {
                 match b.probe() {
