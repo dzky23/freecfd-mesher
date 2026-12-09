@@ -7,6 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write   # publish releases for v* tags
+
 env:
   GMSH_VERSION: "4.15.2"
   CARGO_TERM_COLOR: always

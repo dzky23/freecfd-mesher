@@ -44,9 +44,15 @@ batch-run from the command line.
 
 ## Install (Windows)
 
-Download the installer or the portable ZIP from the latest
-[build](https://github.com/dzky23/freecfd-mesher/actions) or [release](https://github.com/dzky23/freecfd-mesher/releases).
-Everything needed (including `gmsh-4.15.dll`) is inside. Start **FreeCFD Mesher** and drop a file into the window.
+1. Open the latest release: **[github.com/dzky23/freecfd-mesher/releases/latest](https://github.com/dzky23/freecfd-mesher/releases/latest)**
+2. Under **Assets**, download **`FreeCFD-Mesher-Setup-<version>.exe`**.
+3. Run it. The installer is not code-signed yet, so Windows may show *"Windows protected your PC"*:
+   click **More info → Run anyway**.
+4. Start **FreeCFD Mesher** from the Start menu and drop an STL, STEP or image into the window.
+
+No installation wanted? Download **`FreeCFD-Mesher-<version>-windows-x64.zip`** from the same page,
+unzip it anywhere and double-click `freecfd-mesher.exe` (keep all files of the folder together).
+Everything needed, including `gmsh-4.15.dll`, is inside.
 
 ## Command line
 
