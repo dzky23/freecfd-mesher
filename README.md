@@ -1,5 +1,17 @@
 # FreeCFD Mesher
 
+```
+███████╗██████╗ ███████╗███████╗ ██████╗███████╗██████╗ 
+██╔════╝██╔══██╗██╔════╝██╔════╝██╔════╝██╔════╝██╔══██╗
+█████╗  ██████╔╝█████╗  █████╗  ██║     █████╗  ██║  ██║
+██╔══╝  ██╔══██╗██╔══╝  ██╔══╝  ██║     ██╔══╝  ██║  ██║
+██║     ██║  ██║███████╗███████╗╚██████╗██║     ██████╔╝
+╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝ ╚═════╝╚═╝     ╚═════╝ 
+             Mesher 0.1.0  ·  for open and curious minds
+```
+
+![freecfd-mesh intro: a live lattice-Boltzmann vortex street behind the logo](docs/intro.gif)
+
 **2D, shell and volume meshes for CFD, FEM and multiphysics – guided, open and free.**
 Part of [FreeCFD](https://freecfd.ai): simple but correct tools for learners, teachers and builders.
 
