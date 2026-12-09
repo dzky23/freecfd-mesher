@@ -1,0 +1,9 @@
+[package]
+name = "gmsh-sys"
+description = "Runtime-loaded raw bindings to the Gmsh C API (gmshc.h, Gmsh 4.15)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libloading.workspace = true
