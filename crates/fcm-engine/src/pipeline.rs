@@ -372,7 +372,9 @@ fn extract_mesh(g: &Gmsh, dim: i32, patch_kinds: &HashMap<String, PatchKind>, wi
     let map_nodes = |v: &[usize]| -> Result<Vec<u32>> {
         v.iter().map(|t| index.get(t).copied().ok_or_else(|| anyhow!("unknown node {t}"))).collect()
     };
+    // element tags per type, for type-appropriate quality measures
     let mut cell_tags: Vec<usize> = Vec::new();
+    let mut tags_by_type: Vec<(bool, usize)> = Vec::new(); // (simplex, index in cells)
     for (pd, ptag) in g.physical_groups(dim)? {
         let name = g.physical_name(pd, ptag)?;
         let r = m.regions.len() as u16;
@@ -385,7 +387,9 @@ fn extract_mesh(g: &Gmsh, dim: i32, patch_kinds: &HashMap<String, PatchKind>, wi
                 }
                 let k = ct.nodes();
                 let nodes = map_nodes(&ntags)?;
+                let simplex = matches!(ct.linear(), CellType::Tri3 | CellType::Tet4);
                 for (e, chunk) in nodes.chunks_exact(k).enumerate() {
+                    tags_by_type.push((simplex, m.n_cells()));
                     m.push_cell(ct, chunk, r);
                     cell_tags.push(etags[e]);
                 }
@@ -411,10 +415,26 @@ fn extract_mesh(g: &Gmsh, dim: i32, patch_kinds: &HashMap<String, PatchKind>, wi
         }
     }
     if with_quality && !cell_tags.is_empty() {
-        match g.element_qualities(&cell_tags, "minSICN") {
-            Ok(q) => m.cell_quality = q.into_iter().map(|v| v as f32).collect(),
-            Err(e) => log::warn!("quality: {e}"),
+        // Shape quality: simplices by minSICN (penalises slivers), prisms and
+        // hexahedra by the scaled Jacobian (distortion, not aspect ratio, so
+        // thin but straight boundary-layer cells count as good).
+        let mut q = vec![1.0f32; m.n_cells()];
+        for simplex in [true, false] {
+            let idx: Vec<usize> = tags_by_type.iter().filter(|t| t.0 == simplex).map(|t| t.1).collect();
+            if idx.is_empty() {
+                continue;
+            }
+            let tags: Vec<usize> = idx.iter().map(|&i| cell_tags[i]).collect();
+            match g.element_qualities(&tags, if simplex { "minSICN" } else { "minSJ" }) {
+                Ok(v) => {
+                    for (k, &i) in idx.iter().enumerate() {
+                        q[i] = v[k] as f32;
+                    }
+                }
+                Err(e) => log::warn!("quality: {e}"),
+            }
         }
+        m.cell_quality = q;
     }
     if m.n_cells() == 0 {
         bail!("meshing produced no elements");
@@ -1069,7 +1089,7 @@ fn surface_attempt(
                 tags.extend(et.into_iter().step_by(17).take(50));
             }
         }
-        let q = g.element_qualities(&tags, "minSICN")?;
+        let q = g.element_qualities(&tags, "minSJ")?;
         let neg = q.iter().filter(|&&x| x < 0.0).count();
         if neg * 2 > q.len() {
             let dt: Vec<DimTag> = bl_volumes.iter().map(|&v| (3, v)).collect();

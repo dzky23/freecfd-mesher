@@ -188,7 +188,7 @@ fn run(p: &Project, file: Option<&Path>, json: bool) -> Result<()> {
                 for (t, n) in &r.stats.cell_types {
                     println!("  {n:>10} {t}");
                 }
-                println!("  quality (minSICN): min {:.3}, mean {:.3}", r.stats.quality_min, r.stats.quality_mean);
+                println!("  quality (scaled Jacobian): min {:.3}, mean {:.3}", r.stats.quality_min, r.stats.quality_mean);
                 for (name, kind, n) in &r.stats.patches {
                     println!("  patch {name:<20} {kind:<10} {n} faces");
                 }

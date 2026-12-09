@@ -560,8 +560,13 @@ impl Action {
                         hi[i] += pad[i];
                     }
                     if *wake {
-                        lo[ax] = b[ax];
-                        hi[ax] = b[ax] + fraction * ext;
+                        if side.sign() > 0.0 {
+                            lo[ax] = b[ax];
+                            hi[ax] = b[ax] + fraction * ext;
+                        } else {
+                            hi[ax] = a[ax];
+                            lo[ax] = a[ax] - fraction * ext;
+                        }
                     } else if side.sign() > 0.0 {
                         lo[ax] = b[ax] - fraction * ext;
                     } else {

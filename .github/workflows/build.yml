@@ -1,0 +1,95 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GMSH_VERSION: "4.15.2"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Gmsh and system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglu1-mesa libxft2 libxcursor1 libxinerama1
+          pip install gmsh==${GMSH_VERSION}
+          echo "FCM_GMSH_LIB=$(python -c 'import gmsh; print(gmsh.libpath)')" >> $GITHUB_ENV
+      - name: Test core and engine
+        run: cargo test --release -p fcm-core -p fcm-engine
+      - name: Build all
+        run: cargo build --release --workspace
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gmsh DLL
+        shell: pwsh
+        run: |
+          pip install gmsh==$env:GMSH_VERSION
+          $lib = python -c "import gmsh; print(gmsh.libpath)"
+          Write-Host "Gmsh library: $lib"
+          "GMSH_DLL=$lib" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FCM_GMSH_LIB=$lib" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Build
+        run: cargo build --release -p fcm-cli -p fcm-app
+      - name: Test core and engine
+        run: cargo test --release -p fcm-core -p fcm-engine
+      - name: Assemble portable folder
+        shell: pwsh
+        run: |
+          $d = "dist/FreeCFD-Mesher"
+          New-Item -ItemType Directory -Force -Path $d | Out-Null
+          Copy-Item target/release/freecfd-mesher.exe $d
+          Copy-Item target/release/freecfd-mesh.exe $d
+          Copy-Item $env:GMSH_DLL $d
+          # MinGW runtimes next to the Gmsh DLL, if the wheel ships any
+          Get-ChildItem (Split-Path $env:GMSH_DLL) -Filter *.dll |
+            Where-Object { $_.Name -match 'gcc|stdc\+\+|winpthread|gfortran|quadmath|gomp|omp' } |
+            ForEach-Object { Copy-Item $_.FullName $d }
+          Copy-Item LICENSE "$d/LICENSE.txt"
+          Copy-Item README.md "$d/README.md"
+          Copy-Item -Recurse examples "$d/examples"
+          # smoke test from the portable folder, without the Python Gmsh on PATH
+          Remove-Item Env:FCM_GMSH_LIB
+          & "$d/freecfd-mesh.exe" probe
+          & "$d/freecfd-mesh.exe" mesh "$d/examples/sphere.stl" -o "$env:RUNNER_TEMP/smoke" -f openfoam -f msh
+          if ($LASTEXITCODE -ne 0) { throw "smoke test failed" }
+          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          "APP_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Compress-Archive -Path "$d/*" -DestinationPath "dist/FreeCFD-Mesher-$ver-windows-x64.zip"
+      - name: Installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$env:APP_VERSION" "/DSourceDir=..\..\dist\FreeCFD-Mesher" packaging\windows\freecfd-mesher.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FreeCFD-Mesher-windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.exe
+            dist/*.zip

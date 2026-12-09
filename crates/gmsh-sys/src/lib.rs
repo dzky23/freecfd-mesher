@@ -94,5 +94,13 @@ pub fn load() -> Result<(GmshLib, PathBuf), String> {
 
 /// Load the Gmsh library from an explicit path.
 pub fn load_from(path: &Path) -> Result<GmshLib, String> {
+    #[cfg(windows)]
+    {
+        // Resolve the DLL's own dependencies from its folder too.
+        use libloading::os::windows::{Library, LOAD_WITH_ALTERED_SEARCH_PATH};
+        let lib = unsafe { Library::load_with_flags(path, LOAD_WITH_ALTERED_SEARCH_PATH) }.map_err(|e| e.to_string())?;
+        return unsafe { GmshLib::from_library(lib) }.map_err(|e| e.to_string());
+    }
+    #[cfg(not(windows))]
     unsafe { GmshLib::new(path) }.map_err(|e| e.to_string())
 }

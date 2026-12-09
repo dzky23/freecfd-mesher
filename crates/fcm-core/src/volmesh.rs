@@ -177,7 +177,7 @@ pub struct VolumeMesh {
     pub face_nodes: Vec<u32>,
     pub face_patch: Vec<u16>,
     pub patches: Vec<Patch>,
-    /// per-cell quality (Gmsh minSICN, 1 = ideal, <= 0 = invalid); may be empty
+    /// per-cell quality (Gmsh scaled Jacobian minSJ, 1 = ideal, <= 0 = invalid); may be empty
     pub cell_quality: Vec<f32>,
 }
 
@@ -432,7 +432,7 @@ fn write_vtu_cells(
 // Preview file: what the GUI shows after meshing (boundary triangles, and the
 // cells for clipping when the mesh is small enough).
 
-const PREVIEW_MAGIC: &[u8; 8] = b"FCMV0001";
+const PREVIEW_MAGIC: &[u8; 8] = b"FCMV0002";
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PreviewMeta {
@@ -451,6 +451,8 @@ pub struct Preview {
     /// boundary faces split into triangles
     pub tris: Vec<[u32; 3]>,
     pub tri_patch: Vec<u16>,
+    /// unique polygon edges of the shown faces (wireframe without diagonals)
+    pub edges: Vec<[u32; 2]>,
     /// corner connectivity of cells (if included)
     pub cell_type: Vec<u8>,
     pub cell_offsets: Vec<u32>,
@@ -483,6 +485,27 @@ impl Preview {
                 add_poly(n, m.cell_region[c], &mut p.tris, &mut p.tri_patch);
             }
         }
+        // wireframe: polygon edges of the shown faces
+        let mut seen = std::collections::HashSet::new();
+        let mut add_edges = |n: &[u32], edges: &mut Vec<[u32; 2]>| {
+            for k in 0..n.len() {
+                let (a, b) = (n[k], n[(k + 1) % n.len()]);
+                if seen.insert((a.min(b), a.max(b))) {
+                    edges.push([a, b]);
+                }
+            }
+        };
+        if m.dim == 3 {
+            for f in 0..m.n_faces() {
+                let t = m.face_type[f];
+                add_edges(&m.face(f)[..t.corners()], &mut p.edges);
+            }
+        } else {
+            for c in 0..m.n_cells() {
+                let t = m.cell_type[c];
+                add_edges(&m.cell(c)[..t.corners()], &mut p.edges);
+            }
+        }
         let include = m.dim == 3 && m.n_cells() <= max_cells;
         p.meta.cells_included = include;
         if include {
@@ -513,6 +536,7 @@ impl Preview {
         arr(&mut f, &self.points)?;
         arr(&mut f, &self.tris)?;
         arr(&mut f, &self.tri_patch)?;
+        arr(&mut f, &self.edges)?;
         arr(&mut f, &self.cell_type)?;
         arr(&mut f, &self.cell_offsets)?;
         arr(&mut f, &self.cell_nodes)?;
@@ -547,6 +571,7 @@ impl Preview {
             points: arr::<_, [f32; 3]>(&mut f)?,
             tris: arr::<_, [u32; 3]>(&mut f)?,
             tri_patch: arr(&mut f)?,
+            edges: arr::<_, [u32; 2]>(&mut f)?,
             cell_type: arr(&mut f)?,
             cell_offsets: arr(&mut f)?,
             cell_nodes: arr(&mut f)?,
