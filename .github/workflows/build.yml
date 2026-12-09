@@ -3,12 +3,13 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]   # builds and attaches the installer to the release
 
 permissions:
-  contents: write   # publish releases for v* tags
+  contents: write   # attach the installer to releases
 
 env:
   GMSH_VERSION: "4.15.2"
@@ -90,9 +91,10 @@ jobs:
             dist/*.exe
             dist/*.zip
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.release.tag_name }}
           files: |
             dist/*.exe
             dist/*.zip
