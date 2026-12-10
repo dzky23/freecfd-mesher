@@ -28,14 +28,14 @@ has finished you can play with it:
 
 | Control | What it does |
 |---|---|
-| **Wind** (dial, top left) | Turn to change where the wind comes from. The eddies follow within a few seconds. |
+| **Wind** (dial, top left) | Drag the dial, or simply point: the wind blows from where your mouse or finger is. Arrow keys turn it in 30° steps. The eddies follow within a few seconds. |
 | **+ / −** (bottom right) | Zoom in and out. Mouse wheel, pinch and double tap work too; drag to move around. |
 | **⌖** | Back to the overview. |
 | **Sound** (top right) | Switches the synthesised wind on or off. |
 
 After about five minutes the page fades to black and ends with one last line; reload to
 watch it again. Add `?name=Anna` to the link for a personal greeting ("Hello Anna!"). The name stays in the
-browser; nothing is sent anywhere. The page switches to German on German-language devices.
+browser; nothing is sent anywhere. The page starts with a choice of English or German; `?lang=de` or `?lang=en` skips it.
 
 ## What FreeCFD is for
 
@@ -76,7 +76,7 @@ am schönsten mit Ton).
 Der Teaser zeigt den Passatwind über den Kapverden. Hinter jeder Insel bilden sich Wirbel, eine
 Kármánsche Wirbelstraße. Das ist kein Video: Dein Browser rechnet die Strömung live mit einem
 Lattice-Boltzmann-Löser auf der Grafikkarte. Nach dem Text kannst du mit dem Regler links oben
-die Windrichtung drehen und mit + und − hineinzoomen.
+(oder einfach mit Maus oder Finger) die Windrichtung ändern und mit + und − hineinzoomen.
 
 FreeCFD macht Strömungssimulation frei zugänglich: kostenlos, quelloffen, mit offenen Formaten,
 einfach für den Einstieg und stark genug für echte Ingenieursarbeit. Der **FreeCFD Mesher** ist
