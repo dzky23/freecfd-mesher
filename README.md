@@ -24,8 +24,7 @@ Part of [FreeCFD](https://freecfd.ai): simple but correct tools for learners, te
 
 <a href="docs/teaser.md"><img src="docs/teaser/poster.webp" width="560" alt="Why FreeCFD?"></a>
 
-*A tool for open and curious minds. To play. To learn. To engineer.*
-[▶ Watch the two-minute interactive teaser](https://dzky23.github.io/freecfd-mesher/) or read
+[▶ Watch the teaser](https://dzky23.github.io/freecfd-mesher/) or read
 [what FreeCFD is for](docs/teaser.md).
 
 ![status](https://img.shields.io/badge/status-MVP-orange) ![license](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)

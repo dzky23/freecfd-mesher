@@ -2,19 +2,7 @@
 
 <a href="https://dzky23.github.io/freecfd-mesher/"><img src="teaser/poster.webp" width="720" alt="Open the FreeCFD teaser"></a>
 
-**[▶ Open the interactive teaser](https://dzky23.github.io/freecfd-mesher/)**: about two minutes, best with sound, works on phones too.
-
-> Something is growing.<br>
-> A tool. For open and curious minds.<br>
-> To play. To learn. To engineer.
->
-> For you. For free. For everyone. Inclusive.
->
-> Simple on the surface. Powerful underneath.<br>
-> Open standards. Open interfaces.<br>
-> Built by humans. Supported by machines.
->
-> Stay tuned! Stay curious. And play with the wind!
+**[▶ Open the teaser](https://dzky23.github.io/freecfd-mesher/)**
 
 ## What FreeCFD is for
 
@@ -41,16 +29,7 @@ In a terminal, try `freecfd-mesh intro`.
 
 ## Auf Deutsch
 
-**[▶ Interaktiven Teaser öffnen](https://dzky23.github.io/freecfd-mesher/)** (etwa zwei Minuten,
-am schönsten mit Ton).
-
-> Etwas entsteht. Ein Werkzeug. Für offene, neugierige Köpfe.<br>
-> Zum Spielen. Zum Lernen. Zum Entwickeln.<br>
-> Für dich. Kostenlos. Für alle. Inklusiv.<br>
-> Einfach an der Oberfläche. Stark darunter.<br>
-> Offene Standards. Offene Schnittstellen.<br>
-> Gebaut von Menschen. Unterstützt von Maschinen.<br>
-> Bleib dran! Bleib neugierig. Und spiel mit dem Wind!
+**[▶ Teaser öffnen](https://dzky23.github.io/freecfd-mesher/)**
 
 FreeCFD macht Strömungssimulation frei zugänglich: kostenlos, quelloffen, mit offenen Formaten,
 einfach für den Einstieg und stark genug für echte Ingenieursarbeit. Der **FreeCFD Mesher** ist
