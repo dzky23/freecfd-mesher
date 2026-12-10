@@ -20,6 +20,14 @@ Part of [FreeCFD](https://freecfd.ai): simple but correct tools for learners, te
 > SU2, CalculiX/Abaqus, Nastran, Code_Aster, CGNS, VTK oder Gmsh exportieren. Oberfläche auf
 > Deutsch und Englisch.
 
+### Why FreeCFD?
+
+[![Wind over the Cape Verde islands, computed live in the browser](docs/teaser/poster.webp)](https://dzky23.github.io/freecfd-mesher/)
+
+*A tool for open and curious minds. To play. To learn. To engineer.*
+[▶ Watch the two-minute interactive teaser](https://dzky23.github.io/freecfd-mesher/) (a live lattice-Boltzmann
+simulation in your browser) or read [what FreeCFD is for](docs/teaser.md).
+
 ![status](https://img.shields.io/badge/status-MVP-orange) ![license](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
 ## What it does

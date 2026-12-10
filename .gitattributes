@@ -1,0 +1,10 @@
+# Text files are stored with LF and diffed as text; images and binaries are never diffed or converted.
+* text=auto eol=lf
+*.html  text diff=html
+*.md    text diff=markdown
+*.webp  binary
+*.png   binary
+*.gif   binary
+*.ico   binary
+*.step  -diff
+*.stl   -diff

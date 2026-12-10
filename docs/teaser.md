@@ -1,0 +1,90 @@
+# Why FreeCFD?
+
+[![Wind around the Cape Verde islands, computed live in the browser with a lattice-Boltzmann solver](teaser/poster.webp)](https://dzky23.github.io/freecfd-mesher/)
+
+**[▶ Open the interactive teaser](https://dzky23.github.io/freecfd-mesher/)**: about two minutes, best with sound, works on phones too.
+
+> Something is growing.
+> A tool. For open and curious minds.
+> To play. To learn. To engineer.
+>
+> For you. For free. For everyone. Inclusive.
+>
+> Simple on the surface. Powerful underneath.
+> Open standards. Open interfaces.
+> Built by humans. Supported by machines.
+>
+> Stay tuned! Stay curious. And play with the wind!
+
+## What the teaser shows
+
+The trade wind blowing over the Cape Verde islands (16° N, 24° W). Behind each island the air
+breaks up into swirling eddies, a von Kármán vortex street, which satellites really photograph
+here in the clouds.
+
+The picture is not a video. Your browser computes it live with a small **lattice-Boltzmann flow
+solver** (D2Q9 with a Smagorinsky turbulence model) running on the graphics card. When the text
+has finished you can play with it:
+
+| Control | What it does |
+|---|---|
+| **Wind** (dial, top left) | Turn to change where the wind comes from. The eddies follow within a few seconds. |
+| **+ / −** (bottom right) | Zoom in and out. Mouse wheel, pinch and double tap work too; drag to move around. |
+| **⌖** | Back to the overview. |
+| **Sound** (top right) | Switches the synthesised wind on or off. |
+
+After about five minutes the page fades to black and ends with one last line; reload to
+watch it again. Add `?name=Anna` to the link for a personal greeting ("Hello Anna!"). The name stays in the
+browser; nothing is sent anywhere. The page switches to German on German-language devices.
+
+## What FreeCFD is for
+
+Flow simulation (CFD) shows how air and water move: around a bike helmet, through a pipe, over
+a roof, past an island. Engineers use it every day. Learning it usually means expensive
+licences, closed formats and steep tools.
+
+FreeCFD wants to change that:
+
+- **To play, to learn, to engineer.** One set of tools for a first experiment at school, for a
+  university course and for real engineering work.
+- **Free and open source.** No licence fees, no lock-in. The code is GPL, the formats are open
+  (OpenFOAM, SU2, CGNS, VTK, Gmsh …), so results stay yours.
+- **Simple on the surface, powerful underneath.** A guided path for beginners, all the knobs for
+  experts, and a project file that makes every result reproducible.
+- **Built by humans, supported by machines.** You can describe a case in plain words
+  ("inlet left, outlet right, water at 1 m/s") and confirm the suggestions.
+
+**FreeCFD Mesher** is the first piece: it turns a 3D model, CAD file or even a photo into the
+mesh a solver needs. Start with the [README](../README.md) or the [examples](../examples).
+In a terminal, `freecfd-mesh intro` shows the same kind of flow as ASCII art.
+
+---
+
+## Auf Deutsch
+
+**[▶ Interaktiven Teaser öffnen](https://dzky23.github.io/freecfd-mesher/)** (etwa zwei Minuten,
+am schönsten mit Ton).
+
+> Etwas entsteht. Ein Werkzeug. Für offene, neugierige Köpfe.
+> Zum Spielen. Zum Lernen. Zum Entwickeln.
+> Für dich. Kostenlos. Für alle. Inklusiv.
+> Einfach an der Oberfläche. Stark darunter.
+> Offene Standards. Offene Schnittstellen.
+> Gebaut von Menschen. Unterstützt von Maschinen.
+> Bleib dran! Bleib neugierig. Und spiel mit dem Wind!
+
+Der Teaser zeigt den Passatwind über den Kapverden. Hinter jeder Insel bilden sich Wirbel, eine
+Kármánsche Wirbelstraße. Das ist kein Video: Dein Browser rechnet die Strömung live mit einem
+Lattice-Boltzmann-Löser auf der Grafikkarte. Nach dem Text kannst du mit dem Regler links oben
+die Windrichtung drehen und mit + und − hineinzoomen.
+
+FreeCFD macht Strömungssimulation frei zugänglich: kostenlos, quelloffen, mit offenen Formaten,
+einfach für den Einstieg und stark genug für echte Ingenieursarbeit. Der **FreeCFD Mesher** ist
+der erste Baustein: Er macht aus einem 3D-Modell, einer CAD-Datei oder einem Bild das Rechennetz,
+das ein Strömungslöser braucht.
+
+---
+
+<sub>Teaser files: [`docs/teaser/`](teaser) (one HTML page, no build step, no external requests).
+Terrain: AWS Terrain Tiles (SRTM, ETOPO1). The public version has no music; the sound is
+synthesised wind.</sub>
