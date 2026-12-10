@@ -106,7 +106,7 @@ enum Cmd {
     },
     /// Show which meshing backends are available.
     Probe,
-    /// Play the intro: a live lattice-Boltzmann flow behind the logo.
+    /// Play the intro.
     Intro {
         /// Keep the flow running until a key is pressed.
         #[arg(long = "loop")]

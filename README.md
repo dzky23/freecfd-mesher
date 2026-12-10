@@ -10,7 +10,7 @@
              Mesher 0.1.0  ·  for open and curious minds
 ```
 
-![freecfd-mesh intro: a live lattice-Boltzmann vortex street behind the logo](docs/intro.gif)
+![freecfd-mesh intro](docs/intro.gif)
 
 **2D, shell and volume meshes for CFD, FEM and multiphysics – guided, open and free.**
 Part of [FreeCFD](https://freecfd.ai): simple but correct tools for learners, teachers and builders.
@@ -22,11 +22,11 @@ Part of [FreeCFD](https://freecfd.ai): simple but correct tools for learners, te
 
 ### Why FreeCFD?
 
-<a href="docs/teaser.md"><img src="docs/teaser/poster.webp" width="560" alt="Wind over the Cape Verde islands, computed live in the browser"></a>
+<a href="docs/teaser.md"><img src="docs/teaser/poster.webp" width="560" alt="Why FreeCFD?"></a>
 
 *A tool for open and curious minds. To play. To learn. To engineer.*
-[▶ Watch the two-minute interactive teaser](https://dzky23.github.io/freecfd-mesher/) (a live lattice-Boltzmann
-simulation in your browser) or read [what FreeCFD is for](docs/teaser.md).
+[▶ Watch the two-minute interactive teaser](https://dzky23.github.io/freecfd-mesher/) or read
+[what FreeCFD is for](docs/teaser.md).
 
 ![status](https://img.shields.io/badge/status-MVP-orange) ![license](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
@@ -65,7 +65,7 @@ Everything needed, including `gmsh-4.15.dll`, is inside.
 ## Command line
 
 ```text
-freecfd-mesh intro                                   # a live lattice-Boltzmann flow behind the logo
+freecfd-mesh intro                                   # the intro
 freecfd-mesh probe                                   # is Gmsh found?
 freecfd-mesh check part.stl --repair                 # report, write part_repaired.stl
 freecfd-mesh mesh car.stl --layers 8 -f openfoam     # one-shot: wind tunnel + prism layers
