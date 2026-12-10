@@ -22,7 +22,7 @@ Part of [FreeCFD](https://freecfd.ai): simple but correct tools for learners, te
 
 ### Why FreeCFD?
 
-<a href="https://dzky23.github.io/freecfd-mesher/"><img src="docs/teaser/poster.webp" width="560" alt="Wind over the Cape Verde islands, computed live in the browser"></a>
+<a href="docs/teaser.md"><img src="docs/teaser/poster.webp" width="560" alt="Wind over the Cape Verde islands, computed live in the browser"></a>
 
 *A tool for open and curious minds. To play. To learn. To engineer.*
 [▶ Watch the two-minute interactive teaser](https://dzky23.github.io/freecfd-mesher/) (a live lattice-Boltzmann
