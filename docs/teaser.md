@@ -1,17 +1,17 @@
 # Why FreeCFD?
 
-[![Wind around the Cape Verde islands, computed live in the browser with a lattice-Boltzmann solver](teaser/poster.webp)](https://dzky23.github.io/freecfd-mesher/)
+<a href="https://dzky23.github.io/freecfd-mesher/"><img src="teaser/poster.webp" width="720" alt="Wind around the Cape Verde islands, computed live in the browser with a lattice-Boltzmann solver"></a>
 
 **[▶ Open the interactive teaser](https://dzky23.github.io/freecfd-mesher/)**: about two minutes, best with sound, works on phones too.
 
-> Something is growing.
-> A tool. For open and curious minds.
+> Something is growing.<br>
+> A tool. For open and curious minds.<br>
 > To play. To learn. To engineer.
 >
 > For you. For free. For everyone. Inclusive.
 >
-> Simple on the surface. Powerful underneath.
-> Open standards. Open interfaces.
+> Simple on the surface. Powerful underneath.<br>
+> Open standards. Open interfaces.<br>
 > Built by humans. Supported by machines.
 >
 > Stay tuned! Stay curious. And play with the wind!
@@ -65,12 +65,12 @@ In a terminal, `freecfd-mesh intro` shows the same kind of flow as ASCII art.
 **[▶ Interaktiven Teaser öffnen](https://dzky23.github.io/freecfd-mesher/)** (etwa zwei Minuten,
 am schönsten mit Ton).
 
-> Etwas entsteht. Ein Werkzeug. Für offene, neugierige Köpfe.
-> Zum Spielen. Zum Lernen. Zum Entwickeln.
-> Für dich. Kostenlos. Für alle. Inklusiv.
-> Einfach an der Oberfläche. Stark darunter.
-> Offene Standards. Offene Schnittstellen.
-> Gebaut von Menschen. Unterstützt von Maschinen.
+> Etwas entsteht. Ein Werkzeug. Für offene, neugierige Köpfe.<br>
+> Zum Spielen. Zum Lernen. Zum Entwickeln.<br>
+> Für dich. Kostenlos. Für alle. Inklusiv.<br>
+> Einfach an der Oberfläche. Stark darunter.<br>
+> Offene Standards. Offene Schnittstellen.<br>
+> Gebaut von Menschen. Unterstützt von Maschinen.<br>
 > Bleib dran! Bleib neugierig. Und spiel mit dem Wind!
 
 Der Teaser zeigt den Passatwind über den Kapverden. Hinter jeder Insel bilden sich Wirbel, eine
