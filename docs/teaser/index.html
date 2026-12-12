@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Something is growing... a tool for open and curious minds. Free, for everyone.">
+<title>FreeCFD</title>
+<style>
+  :root {
+    --brass: #cdb07a;
+    --ivory: #f3ebdb;
+    --pad: 5vw;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+  body {
+    font-family: "Helvetica Neue", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+    color: #fff; cursor: default;
+  }
+  body.live { cursor: crosshair; }
+  #sim, #fallback { position: fixed; top: 0; left: 0; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
+  #sim, #fallback { touch-action: none; -webkit-touch-callout: none; }
+  #fallback { display: none; }
+  #rhumbs { pointer-events: none; overflow: visible; }
+
+  /* white text drawn with "difference" = always the exact inverse of what is behind it */
+  .blend { mix-blend-mode: difference; color: #fff; }
+
+  /* ---------- all story text: top, centred ---------- */
+  .top {
+    position: absolute; left: 0; right: 0; top: max(4.2vh, calc(env(safe-area-inset-top) + 14px));
+    padding: 0 var(--pad); display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  }
+  .lines { display: grid; justify-items: center; }
+  .lines > * { grid-area: 1 / 1; }
+  .line {
+    margin: 0; font-weight: 200; line-height: 1.12; letter-spacing: .01em; text-align: center;
+    font-size: clamp(1.6rem, min(3.1vw, 7.5vh), 7rem); max-width: min(92vw, 24em);
+    text-wrap: balance; transition: opacity 1.6s ease;
+  }
+  .gone { opacity: 0 !important; }
+
+  /* typed characters */
+  .ch { opacity: 0; transition: opacity .45s ease; }
+  .ch.on { opacity: 1; }
+  .ch.br { display: block; height: 0; }
+  .caret { position: relative; transition: opacity 1.6s ease; }
+  .caret::after {
+    content: ""; position: absolute; left: .03em; top: .12em; height: .92em; width: max(1px, .04em);
+    background: currentColor; animation: blink 1.3s ease-in-out infinite;
+  }
+  .caret.off { opacity: 0; }
+  @keyframes blink { 0%, 40% { opacity: .95 } 60%, 100% { opacity: 0 } }
+
+  /* ---------- wind indicator: a sphere cut by the wind vector ---------- */
+  .windctl { position: absolute; left: max(2.6vw, calc(env(safe-area-inset-left) + 12px)); top: max(2.6vh, calc(env(safe-area-inset-top) + 10px));
+             display: flex; align-items: center; gap: .2em; pointer-events: none; }
+  .rose-wrap { width: clamp(76px, 5.2vw, 132px); padding: 16px; box-sizing: content-box; opacity: 0; transition: opacity 6s ease; outline: none; }
+  .rose-wrap.show { opacity: 1; }
+  .rose-wrap:focus-visible .rose { filter: drop-shadow(0 0 6px rgba(255,255,255,.6)); }
+  .wlabel { font-size: clamp(.72rem, .8vw, 1.15rem); letter-spacing: .24em; text-transform: uppercase; opacity: 0; transition: opacity 6s ease; }
+  .wlabel.show { opacity: .5; }
+  .rose { display: block; width: 100%; height: auto; overflow: visible; }
+  body.live .rose-wrap { pointer-events: auto; cursor: grab; touch-action: none; }
+  body.live .rose-wrap.hover .rose, body.live .rose-wrap.grab .rose { filter: drop-shadow(0 0 6px rgba(255,255,255,.55)); }
+  body.live .rose-wrap.grab { cursor: grabbing; }
+  /* the centre of the wind: a quiet dot in the middle of the picture (the wind is measured from here) */
+  .hub { position: fixed; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%;
+         background: #fff; mix-blend-mode: difference; opacity: 0; transition: opacity 7s ease; pointer-events: none; }   /* always the inverse of whatever lies beneath it */
+  .hub.show { opacity: 1; }
+  .rose .d { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; opacity: .7;
+             stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+  .rose.draw .d { stroke-dashoffset: 0; transition: stroke-dashoffset var(--dur, 3s) cubic-bezier(.45, 0, .2, 1) var(--del, 0s); }
+  .rose .f { opacity: 0; }
+  .rose.draw .f { opacity: var(--op, .85); transition: opacity var(--dur, 2.6s) ease var(--del, 0s); }
+  .rose .nd.d { stroke-width: 2.6; opacity: 1; }
+  .rose .nd.f { fill: #fff; }
+
+
+
+  .zoomctl { position: absolute; right: max(2.6vw, calc(env(safe-area-inset-right) + 10px)); bottom: calc(max(3vh, calc(env(safe-area-inset-bottom) + 24px)) + 2.8em);
+             display: flex; flex-direction: column; gap: 10px; opacity: 0; transition: opacity 6s ease; pointer-events: none; }
+  .zoomctl.show { opacity: .9; }
+  .zoomctl button { width: 46px; height: 46px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.75); background: transparent; color: #fff;
+                    font: 300 26px/1 system-ui, sans-serif; cursor: pointer; padding: 0; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+  .zoomctl button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .zoomctl button[aria-disabled="true"] { opacity: .35; }
+  #zhome { opacity: 0; transition: opacity 1.4s ease; pointer-events: none !important; }
+  #zhome.on { opacity: 1; pointer-events: auto !important; }
+  body.live .zoomctl button { pointer-events: auto; }
+  @media (hover: hover) { .zoomctl button:hover { background: rgba(255,255,255,.16); } }
+  .coords { position: absolute; right: max(2.6vw, calc(env(safe-area-inset-right) + 14px)); bottom: max(3vh, calc(env(safe-area-inset-bottom) + 24px));
+            font-size: clamp(.66rem, .72vw, 1.05rem); letter-spacing: .22em; font-variant-numeric: tabular-nums;
+            opacity: 0; transition: opacity 3s ease; pointer-events: none; }
+  .coords.show { opacity: .55; }
+  .priv { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 8vw; pointer-events: none; opacity: 0; transition: opacity 5s ease; z-index: 3;
+          font-size: clamp(1.05rem, 1.7vw, 1.9rem); letter-spacing: .06em; line-height: 1.7; color: #fff; }
+  .priv.show { opacity: .85; }   /* the very last thing: everything else is gone, this stays */
+  .credit { position: absolute; left: 0; right: 0; bottom: max(6px, env(safe-area-inset-bottom)); text-align: center;
+            font-size: 10px; letter-spacing: .06em; opacity: 0; transition: opacity 3s ease; pointer-events: none; }
+  .credit.show { opacity: .26; }
+  body.dark .sound, body.dark .windctl, body.dark .zoomctl, body.dark .coords, body.dark .credit, body.dark .lines { opacity: 0 !important; transition: opacity 12s ease !important; pointer-events: none !important; }
+
+  /* ---------- start gate: one deliberate click (also unlocks sound everywhere) ---------- */
+  .gate { position: fixed; top: 0; left: 0; inset: 0; width: 100%; height: 100%; z-index: 5; margin: 0; padding: 0;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.6vh;
+          background: transparent; border: 0; color: #fff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+          opacity: 1; transition: opacity 1.4s ease; }
+  .gate:focus { outline: none; }
+  .gate:focus-visible .q { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+  .gate .q { font-weight: 300; letter-spacing: .02em; font-size: clamp(1.7rem, min(3.6vw, 8vh), 7rem); line-height: 1.15;
+             text-align: center; max-width: min(88vw, 22em); text-wrap: balance; }
+  .gate .sub { font-size: clamp(1.05rem, 1.35vw, 1.6rem); letter-spacing: .04em; opacity: 1; min-height: 1.5em; margin-top: .6em; font-weight: 400; }   /* large, full contrast, no tiny capitals, no pulsing */
+  .gate:focus-visible { outline: 2px solid #fff; outline-offset: -10px; }
+  html:not(.ready) .gate .q, html:not(.ready) .gate .sub { visibility: hidden; }   /* no static text flashing up while the page is still loading */
+  .gate .q { min-height: 1.15em; }
+  .gate:not(.go) .q, .gate:not(.go) .sub { visibility: hidden; }   /* nothing of the greeting before the language is chosen */
+  @keyframes subin { to { opacity: .5; } }
+  .gate .lbl-tap { display: none; }
+  @media (pointer: coarse) { .gate .lbl-click { display: none; } .gate .lbl-tap { display: inline; } }   /* right word even before any script runs */
+  .gate .nojs { display: none; font-size: clamp(.66rem, .72vw, 1.05rem); letter-spacing: .08em; opacity: 0; text-align: center; max-width: 80vw; }
+  html:not(.ready) .gate .nojs { display: block; animation: subin 1.8s ease 5s forwards; }   /* only if the script did not start (preview / file viewer without JavaScript) */
+  .lang { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; gap: clamp(28px, 6vw, 96px); opacity: 0; transition: opacity 2.6s ease; }
+  html.ready .lang { opacity: 1; } .lang.out { opacity: 0 !important; pointer-events: none; transition: opacity 1.2s ease; }
+  .lang .flag { background: none; border: 0; color: #fff; font: inherit; cursor: pointer; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 16px; -webkit-tap-highlight-color: transparent; opacity: .82; transition: opacity .4s ease, transform .6s ease; }
+  .lang .flag svg { width: clamp(96px, 11vw, 190px); height: auto; border-radius: 6px; display: block; box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+  .lang .flag span { font-size: clamp(1rem, 1.2vw, 1.5rem); letter-spacing: .14em; }
+  .lang .flag:focus-visible { outline: 2px solid #fff; outline-offset: 4px; opacity: 1; }
+  @media (hover: hover) { .lang .flag:hover { opacity: 1; transform: scale(1.04); } }
+  @media (max-width: 340px) { .lang { gap: 8px; } .lang .flag { padding: 10px; } }
+  @media (prefers-reduced-motion: reduce) { .lang, .lang .flag { transition: none; } }
+  .gate.out { opacity: 0 !important; pointer-events: none; }
+  @keyframes gatein { to { opacity: 1; } }
+
+  /* ---------- sound toggle (top right) ---------- */
+  .sound {
+    position: absolute; right: max(2.4vw, calc(env(safe-area-inset-right) + 12px)); top: max(3.6vh, calc(env(safe-area-inset-top) + 10px));
+    display: flex; align-items: center; gap: .6em; padding: .5em .4em; margin: -.5em -.4em;
+    background: none; border: 0; border-radius: 6px; color: #fff; cursor: pointer;
+    font: inherit; font-size: clamp(.66rem, .7vw, 1rem); letter-spacing: .16em; text-transform: uppercase;
+    opacity: 0; transition: opacity 2.5s ease;
+  }
+  .sound.show { opacity: .5; }
+  .sound.show:hover, .sound.show[aria-pressed="true"] { opacity: .85; }
+  .sound:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; opacity: 1; }
+  .sound svg { width: 1.7em; height: 1.7em; display: block; }
+  .sound .w { opacity: .22; transition: opacity .8s; }
+  .sound[aria-pressed="true"] .w { opacity: 1; }
+  .sound[aria-pressed="true"] .w2 { animation: breathe 4s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .35; } }
+  .sound .ask { display: none; }
+  .sound.blocked .ask { display: inline; } .sound.blocked .lbl { display: none; }
+  .sound.blocked.show { opacity: .75; animation: soft 3.2s ease-in-out infinite; }
+  @keyframes soft { 50% { opacity: .4; } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---------- small / portrait screens ---------- */
+  @media (max-aspect-ratio: 1/1) {
+    :root { --pad: 7vw; }
+    .line { font-size: clamp(1.5rem, 7.4vw, 3.6rem); }
+    .rose-wrap { width: 84px; }
+    .sound .lbl { display: none; }
+    .top { padding: 0 46px; }
+  }
+  @media (max-width: 480px) { .cr-x { display: none; } .sound.blocked .ask { display: none; } }
+  @media (max-height: 520px) and (min-aspect-ratio: 1/1) {      /* phones in landscape */
+    .line { font-size: clamp(1.3rem, 6.5vh, 2.8rem); }
+    .rose-wrap { width: 64px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }
+    .gate { opacity: 1; } .gate .sub { opacity: 1; }          /* the start gate must stay visible without its fade-in */
+  }
+</style>
+</head>
+<body>
+<canvas id="sim" aria-hidden="true"></canvas>
+<canvas id="fallback" aria-hidden="true"></canvas>
+
+<div class="lang" id="lang" role="group" aria-label="Language / Sprache">
+  <button type="button" class="flag" data-lang="en" lang="en" aria-label="English"><svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="gbc"><path d="M0 0h60v30H0z"/></clipPath><g clip-path="url(#gbc)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" stroke="#C8102E" stroke-width="2.4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg><span>English</span></button>
+  <button type="button" class="flag" data-lang="de" lang="de" aria-label="Deutsch"><svg viewBox="0 0 60 36" aria-hidden="true"><path d="M0 0h60v12H0z" fill="#000"/><path d="M0 12h60v12H0z" fill="#DD0000"/><path d="M0 24h60v12H0z" fill="#FFCE00"/></svg><span>Deutsch</span></button>
+</div>
+<button class="gate blend" id="gate" type="button" aria-label="Hello! Best with sound. Click anywhere to begin, or press Enter.">
+  <span class="q" id="gateq1">Hello!</span>
+  <span class="q" id="gateq2">Best with sound.</span>
+  <span class="sub" id="gatesub"><span class="lbl-click">Click anywhere to begin</span><span class="lbl-tap">Tap anywhere to begin</span></span>
+  <span class="nojs">Please open this page in your browser (Chrome, Safari, Firefox)</span>
+</button>
+
+<button class="sound blend" id="sound" type="button" aria-pressed="false">
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 9.5v5h3.2L12 18.5v-13L7.2 9.5H4z" fill="currentColor" stroke="none"/>
+    <path class="w w1" d="M15.2 9.3a3.8 3.8 0 0 1 0 5.4"/>
+    <path class="w w2" d="M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/>
+  </svg>
+  <span class="lbl">Sound</span><span class="ask">Tap for sound</span><span class="sr"> (piano music)</span>
+</button>
+
+<header class="top">
+  <h1 class="sr" id="story-sr">Something is growing. A tool. For open and curious minds. To play. To learn. To engineer. For you. For free. For everyone. Inclusive. Simple on the surface. Powerful underneath. Open standards. Open interfaces. Built by humans. Supported by machines. Stay tuned! Stay curious. And play with the wind!</h1>
+  <div class="lines" id="lines" aria-hidden="true"></div>
+</header>
+
+<div class="windctl" id="windctl">
+  <div class="rose-wrap blend" id="rosewrap" role="slider" tabindex="-1" aria-label="Wind direction" aria-valuemin="0" aria-valuemax="359" aria-valuenow="45" aria-valuetext="wind from 45 degrees"><svg class="rose" id="rose" viewBox="-100 -100 200 200" aria-hidden="true"></svg></div>
+  <span class="wlabel blend" id="wlabel" aria-hidden="true">Wind</span>
+</div>
+<div class="zoomctl blend" id="zoomctl" role="group" aria-label="Zoom">
+  <button type="button" id="zhome" aria-label="Back to overview" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke-linecap="round"/></svg></button>
+  <button type="button" id="zin" aria-label="Zoom in">+</button>
+  <button type="button" id="zout" aria-label="Zoom out">&minus;</button>
+</div>
+<div class="coords blend" id="coords" aria-label="16 degrees north, 24 degrees west">16°00′ N · 24°01′ W</div>
+
+<div class="priv blend" id="priv" aria-hidden="true">FreeCFD · free and open source</div>
+<div class="credit blend" id="credit"><span id="cr-img">Terrain: AWS Terrain Tiles (SRTM, ETOPO1)</span><span class="cr-x"> · Simulation: Lattice-Boltzmann (D2Q9) · Music: “Passat”, piano samples: Salamander Grand Piano by Alexander Holm (CC BY 3.0) · Wind: synthesised</span></div>
+
+<script>
+(() => {
+'use strict';
+
+/* =================================================================== *
+ *  Timeline (seconds). The clock only runs while the page is visible.
+ * =================================================================== */
+// the story, one line after another, typed top centre; the last line stays
+const I18N = {
+  en: {
+    lang: 'en', title: 'FreeCFD', desc: 'Something is growing... a tool for open and curious minds. Free, for everyone.',
+    story: ["Something is growing.", "A tool.", "For open and curious minds.", "To play.", "To learn.", "To engineer.", "For you.", "For free.", "For everyone.", "Inclusive.", "Simple on the surface.", "Powerful underneath.", "Open standards.", "Open interfaces.", "Built by humans.", "Supported by machines.", "Stay tuned!", "Stay curious.", "And play with the wind!"],
+    hello: n => n ? 'Hello ' + n + '!' : 'Hello!', sound: 'Best with sound.', click: 'Click anywhere to begin', tap: 'Tap anywhere to begin', enter: ', or press Enter.',
+    soundBtn: 'Sound', soundAsk: 'Tap for sound', soundSr: ' (piano and wind)', nojs: 'Please open this page in your browser (Chrome, Safari, Firefox)',
+    dial: 'Wind direction', windFrom: d => 'wind from ' + d + ' degrees', zoom: 'Zoom', zin: 'Zoom in', zout: 'Zoom out', zhome: 'Back to overview', coords: '16 degrees north, 24 degrees west',
+    img: 'Terrain: AWS Terrain Tiles (SRTM, ETOPO1)', terrain: 'Stylised terrain',
+    priv: 'FreeCFD \u00b7 free and open source',
+    credit: ' \u00b7 Simulation: Lattice-Boltzmann (D2Q9) \u00b7 Music: \u201cPassat\u201d, piano samples: Salamander Grand Piano by Alexander Holm (CC BY 3.0) \u00b7 Wind: synthesised'
+  },
+  de: {
+    lang: 'de', title: 'FreeCFD', desc: 'Etwas entsteht \u2026 ein Werkzeug f\u00fcr offene, neugierige K\u00f6pfe. Kostenlos, f\u00fcr alle.',
+    story: ["Etwas entsteht.", "Ein Werkzeug.", "Für offene, neugierige Köpfe.", "Zum Spielen.", "Zum Lernen.", "Zum Entwickeln.", "Für dich.", "Kostenlos.", "Für alle.", "Inklusiv.", "Einfach an der Oberfläche.", "Stark darunter.", "Offene Standards.", "Offene Schnittstellen.", "Gebaut von Menschen.", "Unterstützt von Maschinen.", "Bleib dran!", "Bleib neugierig.", "Und spiel mit dem Wind!"],
+    hello: n => n ? 'Hallo ' + n + '!' : 'Hallo!', sound: 'Am sch\u00f6nsten mit Ton.', click: 'Klicke irgendwo, um zu beginnen', tap: 'Tippe irgendwo, um zu beginnen', enter: ', oder dr\u00fccke Enter.',
+    soundBtn: 'Ton', soundAsk: 'F\u00fcr Ton tippen', soundSr: ' (Klavier und Wind)', nojs: 'Bitte \u00f6ffne diese Seite in deinem Browser (Chrome, Safari, Firefox)',
+    dial: 'Windrichtung', windFrom: d => 'Wind aus ' + d + ' Grad', zoom: 'Zoom', zin: 'Hineinzoomen', zout: 'Herauszoomen', zhome: 'Zur\u00fcck zur \u00dcbersicht', coords: '16 Grad Nord, 24 Grad West',
+    img: 'Gel\u00e4nde: AWS Terrain Tiles (SRTM, ETOPO1)', terrain: 'Stilisiertes Gel\u00e4nde',
+    priv: 'FreeCFD \u00b7 frei und quelloffen',
+    credit: ' \u00b7 Simulation: Lattice-Boltzmann (D2Q9) \u00b7 Musik: \u201ePassat\u201c, Klavier-Samples: Salamander Grand Piano von Alexander Holm (CC BY 3.0) \u00b7 Wind: synthetisch'
+  }
+};
+let LANG = 'en', armAt = 0, langDone = false;
+let STORY = I18N.en.story;
+const STAY = [4.5, 2.5, 3.5, 2.2, 2.2, 2.4, 2.2, 2.2, 2.6, 2.4, 3, 3, 2.6, 2.6, 2.4, 3.0, 3, 3, 4.5];   // seconds each line stays once it is typed
+const CPS = 0.16, HOLD = 3.6, GAP = 2.4;        // s per character, time a line stays, pause between lines
+const TL = {
+  music: 2,             // music starts 2 s after opening (if the browser allows sound)
+  first: 2.4,           // line 1 on black, once "Ready?" has faded away
+  ocean: [19.5, 35.5],  // ocean opens from the centre, after a long, quiet, black pause (time to think)
+  isl: [20, 26.5],      // islands drawn from the centre
+  wind: [38, 48],       // the flow arrives, island by island: after the islands (alone, ~12 s) and after "A tool." has been read, before the next line
+  song: 20, songDur: 230.6,    // "Passat" (passat.mp3) enters at 20 s and runs once to its end
+  fade: [285, 300]      // from 5:00 the page is completely dark (iris closes 285-300 s; the rest fades away, the wind is gone)
+};
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const coarse = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(any-pointer: fine)').matches);
+const hashT = (location.hash.match(/t=(\d+(?:\.\d+)?)/) || [])[1];
+let T = hashT ? +hashT : 0;
+let begun = !!hashT;                         // the story waits for "Ready?"
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const smooth = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const slow = x => { x = clamp01(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const phase = (a, b) => clamp01((T - a) / (b - a));
+
+/* =================================================================== *
+ *  Typing (deterministic schedule, executed by the main clock)
+ * =================================================================== */
+function rng(seed) { return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; }
+function makeTyped(el) {
+  const text = el.textContent;
+  el.setAttribute('aria-label', text);
+  el.textContent = '';
+  const spans = [...text].map(c => { const s = document.createElement('span'); s.className = c === '|' ? 'ch br' : 'ch'; s.textContent = c === '|' ? '' : c; s.setAttribute('aria-hidden', 'true'); el.appendChild(s); return s; });
+  const caret = document.createElement('span'); caret.className = 'caret'; caret.setAttribute('aria-hidden', 'true');
+  return { el, text, spans, caret };
+}
+function caretAfter(W, i) {
+  const ref = i < 0 ? W.spans[0] : W.spans[i].nextSibling;
+  if (ref !== W.caret) W.el.insertBefore(W.caret, ref);
+}
+function typeOps(W, t0, t1, seed, typo) {
+  const r = rng(seed), ops = [], base = 1;
+  let t = 0;
+  const j = () => base * (0.6 + r() * 0.9);
+  ops.push({ t: -.5, f: () => caretAfter(W, -1) });           // caret blinks a moment before typing
+  for (let i = 0; i < W.text.length; i++) {
+    if (typo && i === typo.at) {
+      for (let k = 0; k < typo.wrong.length; k++) {
+        const q = i + k, ch = typo.wrong[k];
+        ops.push({ t, f: () => { W.spans[q].textContent = ch; W.spans[q].classList.remove('del'); W.spans[q].classList.add('on'); caretAfter(W, q); } });
+        t += j();
+      }
+      t += typo.pause;
+      for (let k = typo.wrong.length - 1; k >= 0; k--) {
+        const q = i + k;
+        ops.push({ t, f: () => { W.spans[q].classList.add('del'); W.spans[q].classList.remove('on'); caretAfter(W, q - 1); } });
+        t += 0.55;
+      }
+      const at = i, len = typo.wrong.length;
+      ops.push({ t: t - 0.2, f: () => { for (let k = 0; k < len; k++) W.spans[at + k].textContent = W.text[at + k]; } });
+      t += 0.5;
+    }
+    const q = i, c = W.text[i];
+    ops.push({ t, f: () => { W.spans[q].classList.remove('del'); W.spans[q].classList.add('on'); caretAfter(W, q); } });
+    t += j() + (c === ' ' ? 0.9 : 0) + (c === ',' ? 1.2 : 0) + (c === '.' ? 0.5 : 0);
+  }
+  const k = (t1 - t0) / t;                                     // stretch to the requested time window
+  const out = ops.map(o => ({ t: t0 + o.t * (o.t < 0 ? 1 : k), f: o.f }));
+  out.push({ t: t1 + 2.4, f: () => W.caret.classList.add('off') });
+  return out;
+}
+const $ = id => document.getElementById(id);
+const OPS = [];
+function buildStory() {
+  OPS.length = 0; opIdx = 0; $('lines').textContent = ''; STORY = I18N[LANG].story;
+  {   // the black pause after the first line is the same for every language: ~4.5 s after its fade-out, then sea and islands, the flow later
+    const IS = TL.first + STORY[0].length * CPS + STAY[0] + 1.6 + 4.5;
+    TL.ocean = [IS - 0.5, IS + 15.5]; TL.isl = [IS, IS + 6.5]; TL.wind = [IS + 18, IS + 28];
+  }
+{
+  let t = TL.first;
+  STORY.forEach((txt, k) => {
+    const el = document.createElement(k ? 'p' : 'div'); el.className = 'line blend'; el.textContent = txt;
+    $('lines').appendChild(el);
+    const W = makeTyped(el); W.el.removeAttribute('aria-label');
+    const t1 = t + txt.length * CPS;
+    OPS.push(...typeOps(W, t, t1, 7 + k * 13, null));
+    OPS.push({ t: t1 + STAY[k], f: () => el.classList.add('gone') });             // every line fades out, the last one too
+    if (k === STORY.length - 1) TL.lastTyped = t1;
+    t = t1 + STAY[k] + GAP + (k === 1 ? 5 : 0);    // after "A tool.": a quiet beat, the flow arrives alone
+    if (k === 0) t = TL.isl[1] + 6;                 // after "Something is growing.": black, then the islands alone (~12 s to take them in), only then "A tool."
+  });
+  t -= GAP - 1.6;               // end of the very last fade-out
+  TL.credit = t + 2;            // coordinates + credits once the text is gone
+  TL.rose = TL.lastTyped + 7;   // "And play with the wind!" -> the dial and the centre dot fade in softly, as the last line is read...
+  TL.live = TL.rose + 6;        // ...and can be used once they are there: first read, then play
+}
+OPS.push(
+  { t: 1.2, f: () => $('sound').classList.add('show') },
+  { t: TL.music, f: () => { if (!userMuted) setSound(true); } },
+  { t: TL.music + 1.5, f: () => { if (!userMuted && !Music.running) soundBtn.classList.add('blocked'); } },
+  { t: TL.rose, f: () => { $('rose').classList.add('draw'); dial.classList.add('show'); $('zoomctl').classList.add('show'); $('wlabel').classList.add('show'); } },
+  { t: TL.live, f: () => { live = true; document.body.classList.add('live'); dial.tabIndex = 0; } },
+  { t: TL.fade[0], f: () => { live = false; document.body.classList.remove('live'); document.body.classList.add('dark'); } },
+  { t: TL.fade[1], f: () => { const e = $('priv'); e.classList.add('show'); e.setAttribute('aria-hidden', 'false'); } },
+  { t: TL.credit, f: () => { $('credit').classList.add('show'); $('coords').classList.add('show'); } },
+);
+OPS.sort((a, b) => a.t - b.t);
+if (reduce && !hashT) T = TL.credit + 1;      // reduced motion: start in the finished, calm state
+}
+let opIdx = 0;
+function runOps() { while (opIdx < OPS.length && OPS[opIdx].t <= T) OPS[opIdx++].f(); }
+function setLang(c) {                          // the visitor's language: all texts, labels and the story follow it
+  LANG = I18N[c] ? c : 'en'; const X = I18N[LANG], q = x => document.querySelector(x);
+  document.documentElement.lang = X.lang; document.title = X.title;
+  q('meta[name=description]').setAttribute('content', X.desc);
+  $('story-sr').textContent = X.story.join(' ');
+  $('rosewrap').setAttribute('aria-label', X.dial); $('rosewrap').setAttribute('aria-valuetext', X.windFrom(45));
+  $('zoomctl').setAttribute('aria-label', X.zoom); $('zin').setAttribute('aria-label', X.zin); $('zout').setAttribute('aria-label', X.zout); $('zhome').setAttribute('aria-label', X.zhome);
+  $('coords').setAttribute('aria-label', X.coords);
+  $('priv').textContent = X.priv; $('cr-img').textContent = X.img; q('.cr-x').textContent = X.credit;
+  q('#sound .lbl').textContent = X.soundBtn; q('#sound .ask').textContent = X.soundAsk; q('#sound .sr').textContent = X.soundSr;
+  q('.gate .nojs').textContent = X.nojs;
+  buildStory();
+}
+if (hashT) setLang('en');                      // debug jump (#t=): no picker
+
+/* =================================================================== *
+ *  Nautical wind rose (old-chart style, drawn line by line)
+ * =================================================================== */
+const pol = (r, d) => { const a = d * Math.PI / 180; return [r * Math.sin(a), -r * Math.cos(a)]; };
+const pt = p => p[0].toFixed(2) + ' ' + p[1].toFixed(2);
+const circ = r => `M0 ${-r} A${r} ${r} 0 1 1 0 ${r} A${r} ${r} 0 1 1 0 ${-r}`;
+function buildRose() {                             // minimal: a sphere, cut by the wind vector
+  const st = (del, dur, op) => `style="--del:${del}s;--dur:${dur}s${op != null ? `;--op:${op}` : ''}"`;
+  let h = `<defs><radialGradient id="sph" cx="38%" cy="34%" r="70%">
+             <stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+  h += `<circle class="f" ${st(1.2, 3, 1)} r="34" fill="url(#sph)"/>`;
+  h += `<path class="d" pathLength="1" ${st(0, 3.2)} d="${circ(34)}"/>`;
+  h += `<g id="needle">`;
+  h += `<path class="d nd" pathLength="1" ${st(2.6, 2.4)} d="M0 0 L0 76"/>`;
+  h += `<path class="f nd" ${st(4.4, 1.6, 1)} d="M0 96 L-8.5 72 L0 77 L8.5 72 Z"/>`;
+
+  h += `</g>`;
+  h += `<circle class="f" ${st(2.4, 1.6, .9)} r="2.2" fill="#fff"/>`;
+  $('rose').innerHTML = h;
+}
+buildRose();
+const needle = $('needle');
+
+/* =================================================================== *
+ *  Sound: "Passat" – an original piano piece (passat.mp3) + synthesised wind (Web Audio)
+ * =================================================================== */
+// "Felt" engine: close, muffled piano with key/hammer noise, a recurring motif that mutates slowly,
+// lots of silence, a faint pad and almost inaudible wind. Original material only.
+function makeFelt(ctx, out, V, totalBars) {
+  let s = V.seed >>> 0; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const sr = ctx.sampleRate;
+
+  // small, close room
+  const len = Math.floor(sr * V.verb), ir = ctx.createBuffer(2, len, sr);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0;
+    for (let i = 0; i < len; i++) { y += .35 * ((Math.random() * 2 - 1) - y); d[i] = y * Math.pow(1 - i / len, 2.6) * Math.min(1, i / (sr * .008)); } }
+  const bus = ctx.createGain(), hp = ctx.createBiquadFilter(), dry = ctx.createGain(), wet = ctx.createGain(), conv = ctx.createConvolver();
+  hp.type = 'highpass'; hp.frequency.value = 90; conv.buffer = ir; dry.gain.value = .8; wet.gain.value = V.wet;
+  bus.connect(hp); hp.connect(dry); hp.connect(conv); conv.connect(wet); dry.connect(out); wet.connect(out);
+
+  const noise = ctx.createBuffer(1, sr, sr); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  function thump(t, v, f, pan) {                    // felt hammer + key-bed: a tiny, dull knock
+    const n = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner();
+    n.buffer = noise; lp.type = 'lowpass'; lp.frequency.value = f; p.pan.value = pan;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.setTargetAtTime(0, t + .006, .018);
+    n.connect(lp); lp.connect(g); g.connect(p); p.connect(bus); n.start(t, Math.random() * .8); n.stop(t + .15);
+  }
+  function note(m, t, v, pan) {
+    const f = 440 * Math.pow(2, (m - 69) / 12), dec = 2.6 * Math.pow(2, -(m - 70) / 20);
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(), p = ctx.createStereoPanner();
+    lp.type = 'lowpass'; lp.Q.value = .15;
+    lp.frequency.setValueAtTime(Math.min(5200, f * (1.6 + 2.4 * v) + 380), t);     // felt: dull, warm
+    lp.frequency.exponentialRampToValueAtTime(Math.max(380, f * 1.25), t + 1.2);
+    p.pan.value = pan; g.connect(lp); lp.connect(p); p.connect(bus);
+    const A = .16 * v;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(A, t + .018);         // softer attack
+    g.gain.setTargetAtTime(A * .42, t + .02, .28); g.gain.setTargetAtTime(0, t + .7, dec / 4);
+    const end = t + .7 + dec * 1.6;
+    for (const [n, a] of [[1, 1], [2, .38], [3, .14], [4, .06], [5, .03]]) {
+      const o = ctx.createOscillator(), pg = ctx.createGain();
+      o.frequency.value = f * n * Math.sqrt(1 + .00028 * n * n);
+      pg.gain.setValueAtTime(a, t); pg.gain.setTargetAtTime(0, t + .02, dec / (1.6 * n));
+      o.connect(pg); pg.connect(g); o.start(t); o.stop(end);
+    }
+    const o2 = ctx.createOscillator(), g2 = ctx.createGain(); o2.frequency.value = f * 1.0014; g2.gain.value = .35;
+    o2.connect(g2); g2.connect(g); o2.start(t); o2.stop(end);
+    thump(t - .006, .012 + .02 * v, 260 + m * 4, pan);
+  }
+  // faint warm pad (two detuned saws, heavily filtered, slow swell)
+  function pad(ms, t, dur, lvl) {
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.Q.value = .2;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lvl, t + dur * .45); g.gain.linearRampToValueAtTime(0, t + dur);
+    g.connect(lp); lp.connect(out);
+    for (const m of ms) for (const det of [-6, 5]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); o.detune.value = det;
+      const og = ctx.createGain(); og.gain.value = .02; o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + .1);
+    }
+  }
+
+  const BEAT = 60 / V.bpm, BAR = BEAT * 4;
+  let motif = V.motif.map(x => ({ ...x }));
+  function phraseArc(i) { const x = (i % totalBars) / totalBars; return Math.sin(Math.PI * Math.min(1, x * 1.08)) ** 1.4; }   // a bow that only hints at a build
+
+  function playBar(t0, i) {
+    const e = phraseArc(i), ch = V.chords[Math.floor(i / 2) % V.chords.length], sc = V.scale;
+    // soft low-mid dyad every two bars, sometimes left out
+    if (i % 2 === 0 && rnd() < .85) { note(ch[0], t0, .22 + .1 * e, -.2); note(ch[1], t0 + .11, .15 + .08 * e, .15); }
+    // (pad removed: piano only)
+    if (V.pulse && e > .25) for (let b = 0; b < 4; b++) if (b % 2 === 0 || e > .6) note(ch[1], t0 + b * BEAT, .07 + .06 * e, .0);  // walking pulse, barely there
+    // the motif: every other bar, with breathing rests
+    const phrase = Math.floor(i / 2);
+    if (i % 2 === 0 && phrase % V.restEvery !== V.restEvery - 1) {
+      if (rnd() < .4) {                              // slow mutation: one step changes by a neighbour degree
+        const k = Math.floor(rnd() * motif.length);
+        motif[k].d = Math.max(0, Math.min(sc.length - 1, motif[k].d + (rnd() < .5 ? -1 : 1)));
+      }
+      if (phrase % 6 === 5) motif = V.motif.map(x => ({ ...x }));     // and returns home now and then
+      for (const nt of motif) {
+        const tt = t0 + nt.b * BEAT + (rnd() - .5) * .035;
+        const v = (.2 + .14 * e) * (nt.acc || 1) * (.9 + rnd() * .2);
+        note(sc[nt.d], tt, v, (rnd() - .5) * .35);
+        if (e > .62 && nt.acc) note(sc[nt.d] - 12, tt + .02, v * .45, 0);          // the hinted build: a quiet octave below
+      }
+    } else if (rnd() < .35) {                        // in the answering bar: one single, high note at most
+      note(sc[sc.length - 1 - Math.floor(rnd() * 3)], t0 + BEAT * (1 + Math.floor(rnd() * 3)), .13, (rnd() - .5) * .5);
+    }
+  }
+
+  // wind: pink-ish noise, looped without a seam, with slow random gusts that are scheduled only a little ahead
+  const NL = Math.floor(sr * 9), XF = Math.floor(sr * .9), nb = ctx.createBuffer(2, NL, sr);
+  for (let c = 0; c < 2; c++) {
+    const raw = new Float32Array(NL + XF); let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < raw.length; i++) { const w = Math.random() * 2 - 1; b0 = .99765 * b0 + w * .099; b1 = .963 * b1 + w * .2965; b2 = .57 * b2 + w * 1.0526; raw[i] = (b0 + b1 + b2 + w * .1848) * .18; }
+    const d = nb.getChannelData(c);
+    for (let i = 0; i < NL; i++) d[i] = raw[i];
+    for (let i = 0; i < XF; i++) { const q = Math.PI / 2 * i / XF; d[i] = raw[i] * Math.sin(q) + raw[NL + i] * Math.cos(q); }   // equal-power crossfade = no click at the loop point
+  }
+  const windOut = ctx.createGain(); windOut.gain.value = 0; windOut.connect(out);
+  const layers = [];
+  for (const [fc, q, lvl, pan] of [[420, .7, 1, -.35], [900, .9, .55, .35], [1900, 1.2, .18, 0]]) {
+    const src = ctx.createBufferSource(); src.buffer = nb; src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fc; bp.Q.value = q;
+    const g = ctx.createGain(); g.gain.value = 0; const p = ctx.createStereoPanner(); p.pan.value = pan;
+    src.connect(bp); bp.connect(g); g.connect(p); p.connect(windOut); layers.push({ src, bp, g, fc, lvl, tt: 0 });
+  }
+  let windLive = false;
+  function windTick(until) {                                   // called regularly: extends the random gusts up to `until`
+    if (!windLive) return;
+    for (const L of layers) while (L.tt < until) {
+      const dt = 1.5 + rnd() * 3.5;
+      L.g.gain.setTargetAtTime(L.lvl * (.35 + rnd() * .65), L.tt, dt / 2.5);
+      L.bp.frequency.setTargetAtTime(L.fc * (.75 + rnd() * .6), L.tt, dt / 2);
+      L.tt += dt;
+    }
+  }
+  function windStart(t) {                                      // level over time is set by the caller (windOut is a plain, scaled gain)
+    layers.forEach((L, k) => { L.src.start(t, k * 2.3); L.g.gain.setValueAtTime(L.lvl * .5, t); L.tt = t; });
+    windOut.gain.value = V.wind;
+    windLive = true; windTick(t + 12);
+  }
+  function windTo(t, lvl, dur) { windOut.gain.setTargetAtTime(lvl, t, dur / 3); }
+  return { playBar, windStart, windTick, windTo, BAR, windOut };
+}
+
+const NAEHE = { seed: 7, bpm: 50, verb: 2.6, wet: .26, wind: .05, restEvery: 4, pulse: false,
+    scale: [68, 70, 72, 73, 75, 77, 80, 82, 84, 85],           // Db major pentatonic-ish, high
+    motif: [{ b: 0, d: 4, acc: 1 }, { b: 1, d: 2 }, { b: 1.5, d: 3 }, { b: 2.5, d: 5 }, { b: 3.5, d: 4 }],
+    chords: [[49, 56], [54, 61], [51, 58], [56, 63]] };          // Db – Gb – Ebm(add) – Ab
+
+const Music = (() => {
+  // Sound track (seconds on the page clock T):  0–20 wind intro with the story · 20 "Passat" begins (it starts softly by itself)
+  // and plays once to its end; the wind stays far below the piano · then the wind alone carries the end and fades with the page.
+  const SONG_AT = TL.song, SONG_DUR = TL.songDur, SONG_END = SONG_AT + SONG_DUR;
+  const WIND = [[0, 0], [4, .04], [12, .16], [19, .28], [SONG_AT + 8, .22], [SONG_END - 6, .22], [SONG_END + 8, .45], [TL.fade[0], .38], [TL.fade[1], 0]];   // under the piano at most ~30 % of its quiet passages; every fade is long and soft
+  const SONGV = [[0, 1], [SONG_END - 1.5, 1], [SONG_END, 0]];   // the recording has its own soft beginning and end
+  const SONG_URL = 'passat.mp3';
+  let ctx = null, master, windG, songG, W = null, on = false, scheduled = false, buf = null, timer = 0, anchor = 0, off0 = 0, windEnd = 0;
+  const lerp = (pts, s) => {                                   // smooth (cosine) interpolation between breakpoints
+    if (s <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) if (s <= pts[i][0]) {
+      const a = pts[i - 1], b = pts[i], x = (s - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * (1 - Math.cos(Math.PI * x)) / 2; }
+    return pts[pts.length - 1][1];
+  };
+  function curve(g, pts, from, scale) {                        // automation of `g` from page-time `from` to the end of the breakpoints
+    const end = pts[pts.length - 1][0], now = ctx.currentTime;
+    if (from >= end) { g.gain.setValueAtTime(pts[pts.length - 1][1] * scale, now); return; }
+    const n = Math.max(2, Math.ceil((end - from) * 4)), c = new Float32Array(n);
+    for (let i = 0; i < n; i++) c[i] = lerp(pts, from + (end - from) * i / (n - 1)) * scale;
+    g.gain.setValueAtTime(c[0], now); g.gain.setValueCurveAtTime(c, now + .02, end - from);
+  }
+  function songBytes() {                          // an embedded copy (#song-data, for a single offline file) or passat.mp3 next to the page
+    const el = document.getElementById('song-data');
+    if (!el) return fetch(SONG_URL).then(r => { if (!r.ok) throw new Error('no song'); return r.arrayBuffer(); });
+    const t = el.textContent.trim(), bin = atob(t), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return Promise.resolve(u.buffer);
+  }
+  function init() {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // iPhone: play even with the silent switch on
+    try { ctx = new AC({ latencyHint: 'playback' }); } catch (_) { ctx = new AC(); }
+    if (!ctx.createStereoPanner) ctx.createStereoPanner = () => {          // very old Safari: no panner -> plain gain
+      const g = ctx.createGain(); g.pan = { value: 0, setTargetAtTime() {}, setValueAtTime() {} }; return g; };
+    master = ctx.createGain(); master.gain.value = 0;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 2; comp.knee.value = 15;
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .003; lim.release.value = .12;
+    master.connect(comp); comp.connect(lim); lim.connect(ctx.destination);
+    songG = ctx.createGain(); songG.gain.value = 0; songG.connect(master);
+    windG = ctx.createGain(); windG.gain.value = 1; windG.connect(master);
+    W = makeFelt(ctx, windG, NAEHE, 44);           // used only for its randomized wind
+    W.windOut.disconnect(); W.windOut.connect(windG);
+    const decodeSong = () => {                     // in the background, once the page has arrived; old Safari only knows the callbacks
+      const ok = b => { if (!buf) { buf = b; launchSong(); } };
+      songBytes().then(ab => { const p = ctx.decodeAudioData(ab, ok, () => {}); if (p && p.then) p.then(ok, () => {}); }).catch(() => {});
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', decodeSong, { once: true }); else decodeSong();
+    return true;
+  }
+  const pageNow = () => off0 + (ctx.currentTime - anchor);
+  function launchSong() {
+    if (!buf || !scheduled || launchSong.done) return; launchSong.done = true;
+    const cur = pageNow(), src = ctx.createBufferSource(); src.buffer = buf; src.connect(songG);
+    if (cur < SONG_AT) src.start(ctx.currentTime + (SONG_AT - cur));
+    else if (cur < SONG_AT + buf.duration - .5) src.start(ctx.currentTime + .05, cur - SONG_AT);
+  }
+  function schedule() {                            // once, on the audio clock; anchored to where the page's story is right now
+    if (scheduled) return; scheduled = true;
+    off0 = (typeof reduce !== 'undefined' && reduce) ? 0 : T; anchor = ctx.currentTime;
+    W.windStart(ctx.currentTime + .02);
+    windEnd = anchor + (TL.fade[1] + 4 - off0);
+    curve(windG, WIND, off0, 4); curve(songG, SONGV, off0, .9);
+    timer = setInterval(() => { const n = ctx.currentTime; W.windTick(n + 14); if (n > windEnd) clearInterval(timer); }, 400);
+    launchSong();
+  }
+  function start() {
+    if (!ctx && !init()) return false;
+    on = true;
+    const go = () => { if (!on) return; const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(.9, t + 3); schedule(); };
+    if (ctx.state === 'running') go();
+    else { const r = ctx.resume(); if (r && r.then) r.then(go, () => {}); else setTimeout(go, 300); }
+    return true;
+  }
+  function stop() {                                // mute = fade the master out; the track keeps its place in time
+    if (!ctx || !on) return; on = false;
+    const t = ctx.currentTime;
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t);
+    master.gain.linearRampToValueAtTime(0, t + 1.2);
+  }
+  document.addEventListener('visibilitychange', () => { if (ctx && scheduled) (document.hidden ? ctx.suspend() : ctx.resume()); });
+  return { start, stop, get running() { return !!ctx && ctx.state === 'running' && on; } };
+})();
+const soundBtn = $('sound');
+let userMuted = false;
+function setSound(v) {
+  const ok = v ? Music.start() : (Music.stop(), true);
+  setTimeout(() => { if (Music.running || !v) soundBtn.classList.remove('blocked'); }, 400);
+  soundBtn.setAttribute('aria-pressed', v && ok ? 'true' : 'false');
+}
+soundBtn.addEventListener('click', () => {
+  const on = soundBtn.getAttribute('aria-pressed') === 'true' && Music.running;
+  userMuted = on; setSound(!on);
+});
+// browsers may hold sound back until the first touch / click / key: then it simply starts
+function firstGesture(e) {
+  if (e.target && e.target.closest && e.target.closest('#sound')) return;
+  if (e.type === 'keydown' && (e.key === 'Tab' || e.key === 'Shift')) return;
+  if (!userMuted) setSound(true);
+  if (Music.running) GESTURES.forEach(g => removeEventListener(g, firstGesture, true));
+}
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+GESTURES.forEach(g => addEventListener(g, firstGesture, true));
+
+/* =================================================================== *
+ *  Geography + land imagery
+ * =================================================================== */
+let landCanvas = null;
+function blob(lon, lat, rLat, n, wob, seed) {
+  const pts = [], k = Math.cos(lat * Math.PI / 180);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2;
+    const r = rLat * (1 + wob * Math.sin(3 * a + seed) + wob * .6 * Math.sin(5 * a + seed * 2));
+    pts.push([lon + Math.cos(a) * r / k, lat + Math.sin(a) * r]);
+  }
+  return pts;
+}
+const ISLANDS = [
+  // Santo Antão
+  [[-25.36,17.06],[-25.31,17.12],[-25.20,17.15],[-25.08,17.19],[-24.98,17.13],[-25.01,17.06],[-25.09,16.98],[-25.19,16.91],[-25.29,16.93],[-25.35,16.99]],
+  // São Vicente
+  [[-25.08,16.86],[-25.02,16.92],[-24.92,16.90],[-24.86,16.86],[-24.88,16.80],[-24.93,16.77],[-25.00,16.79],[-25.06,16.82]],
+  // Santa Luzia
+  [[-24.80,16.77],[-24.73,16.79],[-24.70,16.76],[-24.76,16.74]],
+  // São Nicolau
+  [[-24.43,16.62],[-24.38,16.66],[-24.30,16.67],[-24.22,16.63],[-24.12,16.58],[-24.02,16.56],[-24.03,16.53],[-24.15,16.54],[-24.25,16.56],[-24.33,16.55],[-24.41,16.57]],
+  // Sal
+  [[-22.96,16.84],[-22.90,16.84],[-22.88,16.76],[-22.89,16.66],[-22.92,16.59],[-22.97,16.62],[-22.98,16.72],[-22.95,16.78]],
+  // Boa Vista
+  [[-22.95,16.17],[-22.85,16.23],[-22.74,16.20],[-22.67,16.10],[-22.70,16.00],[-22.80,15.97],[-22.90,16.01],[-22.96,16.08]],
+  // Maio
+  [[-23.24,15.28],[-23.17,15.33],[-23.10,15.28],[-23.11,15.17],[-23.18,15.13],[-23.24,15.18]],
+  // Santiago
+  [[-23.78,15.10],[-23.72,15.20],[-23.68,15.28],[-23.62,15.32],[-23.55,15.30],[-23.48,15.20],[-23.45,15.10],[-23.50,14.96],[-23.55,14.92],[-23.65,14.92],[-23.75,15.00]],
+  // Fogo, Brava
+  blob(-24.38, 14.94, 0.112, 28, .05, 1.3),
+  blob(-24.70, 14.85, 0.040, 18, .08, 2.1),
+];
+
+// Web-Mercator, world in [0,1]
+const MX = lon => (lon + 180) / 360;
+const MY = lat => { const r = lat * Math.PI / 180; return 0.5 - Math.log(Math.tan(Math.PI / 4 + r / 2)) / (2 * Math.PI); };
+
+const CL = { x0: MX(-25.42), x1: MX(-22.62), y0: MY(17.24), y1: MY(14.76) };   // island cluster
+const CENTER = { x: (CL.x0 + CL.x1) / 2, y: (CL.y0 + CL.y1) / 2 };
+const CW = CL.x1 - CL.x0, CH = CL.y1 - CL.y0;
+const FIT = 0.17;           // cluster takes ~17 % of the shorter screen side -> lots of room for the wake
+
+/* ------------------------------------------------------------------ */
+
+/* ---------- land canvas (satellite or procedural) ---------- */
+function pickZoom() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const sw = Math.max(screen.width, screen.height) * dpr, sh = Math.min(screen.width, screen.height) * dpr;
+  // worst case: landscape on this screen
+  const perPx = Math.max(CW / (FIT * sw), CH / (FIT * sh));
+  return Math.max(7, Math.min(10, Math.ceil(Math.log2(1 / (256 * perPx)) + 0.25)));
+}
+const Z = Math.max(pickZoom(), coarse ? 9 : 10);   // the static map is sharp enough for zoom 10: keep that detail for zooming in
+const N2 = 1 << Z;
+const TX0 = Math.floor(MX(-25.65) * N2), TX1 = Math.floor(MX(-22.35) * N2);
+const TY0 = Math.floor(MY(17.50) * N2), TY1 = Math.floor(MY(14.50) * N2);
+const LB = { x0: TX0 / N2, x1: (TX1 + 1) / N2, y0: TY0 / N2, y1: (TY1 + 1) / N2 };  // land bbox (merc)
+const LW = (TX1 - TX0 + 1) * 256, LH = (TY1 - TY0 + 1) * 256;
+const LPX = (lon, lat) => [(MX(lon) - LB.x0) * N2 * 256, (MY(lat) - LB.y0) * N2 * 256];
+const kmPerPx = 40075 * Math.cos(16 * Math.PI / 180) / (256 * N2);
+
+function polyCanvas(dilateKm) {
+  const c = document.createElement('canvas'); c.width = LW; c.height = LH;
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineJoin = 'round';
+  x.lineWidth = Math.max(0, 2 * dilateKm / kmPerPx);
+  for (const isl of ISLANDS) {
+    x.beginPath();
+    isl.forEach((p, i) => { const [px, py] = LPX(p[0], p[1]); i ? x.lineTo(px, py) : x.moveTo(px, py); });
+    x.closePath(); x.fill(); if (dilateKm > 0) x.stroke();
+  }
+  return x.getImageData(0, 0, LW, LH).data;
+}
+
+function hash2(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
+function blurAlpha(img, w, h) {   // 3x3 box blur on alpha -> anti-aliased coast
+  const a = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < w * h; i++) a[i] = img[i * 4 + 3];
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const s = a[i - w - 1] + a[i - w] + a[i - w + 1] + a[i - 1] + a[i] + a[i + 1] + a[i + w - 1] + a[i + w] + a[i + w + 1];
+    img[i * 4 + 3] = s / 9;
+  }
+}
+
+function proceduralLand() {
+  const inside = polyCanvas(0);
+  // pseudo elevation: blurred mask
+  const ec = document.createElement('canvas'); ec.width = LW; ec.height = LH;
+  const ex = ec.getContext('2d');
+  const tmp = document.createElement('canvas'); tmp.width = LW; tmp.height = LH;
+  const tx = tmp.getContext('2d'); const id = tx.createImageData(LW, LH); id.data.set(inside); tx.putImageData(id, 0, 0);
+  ex.filter = 'blur(' + Math.round(6 / kmPerPx) + 'px)'; ex.drawImage(tmp, 0, 0);
+  const elev = ex.getImageData(0, 0, LW, LH).data;
+  const c = document.createElement('canvas'); c.width = LW; c.height = LH;
+  const x = c.getContext('2d'); const out = x.createImageData(LW, LH); const o = out.data;
+  const sc = 1 / (3 / kmPerPx);
+  for (let py = 0; py < LH; py++) for (let px = 0; px < LW; px++) {
+    const i = (py * LW + px) * 4;
+    if (!inside[i + 3]) continue;
+    const e = elev[i + 3] / 255;
+    const ex1 = elev[i + 4 + 3] !== undefined ? elev[i + 4 + 3] / 255 : e, ey1 = elev[i + LW * 4 + 3] !== undefined ? elev[i + LW * 4 + 3] / 255 : e;
+    const shade = 1 + ((e - ex1) - (e - ey1)) * 40;          // light from NW
+    const n = vnoise(px * sc, py * sc) * .6 + vnoise(px * sc * 4, py * sc * 4) * .4;
+    const t = Math.min(1, e * 1.1 + (n - .5) * .5);
+    // sand -> ochre -> dark volcanic rock
+    let r = 196 - 120 * t, g = 172 - 112 * t, b = 132 - 88 * t;
+    r *= shade; g *= shade; b *= shade;
+    o[i] = r; o[i + 1] = g; o[i + 2] = b; o[i + 3] = 255;
+  }
+  blurAlpha(o, LW, LH);
+  x.putImageData(out, 0, 0);
+  return c;
+}
+
+function loadImg(url) {
+  return new Promise(res => {
+    const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async';
+    im.onload = () => res(im); im.onerror = () => res(null); im.src = url;
+  });
+}
+// the islands: a static map, rendered once from open elevation data (AWS Terrain Tiles: SRTM / ETOPO1), embedded in the page.
+// Pages here may not load remote images, so the map travels with the page; it covers web-Mercator pixels
+// LAND_IMG.x0/y0 (zoom LAND_IMG.z) onwards and is drawn into the land canvas at its true position.
+const LAND_IMG = { z: 10, x0: 112568, y0: 118319, w: 2037, h: 1887 };
+function satelliteLand() {
+  const ready = document.readyState === 'loading' ? new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true })) : Promise.resolve();
+  return ready.then(() => new Promise(res => {                // the map data sits at the end of the page
+    // the map is a separate file next to this page (land.webp), so the repository stays small and diffable
+    const im = new Image(); im.decoding = 'async';
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = LW; c.height = LH;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      const k = N2 / (1 << LAND_IMG.z);                       // image pixels -> land-canvas pixels
+      x.drawImage(im, LAND_IMG.x0 * k - TX0 * 256, LAND_IMG.y0 * k - TY0 * 256, LAND_IMG.w * k, LAND_IMG.h * k);
+      res(c);
+    };
+    im.onerror = () => res(null);
+    im.src = 'land.webp';
+  }));
+}
+async function blurAlphaAsync(img, w, h, idle) {
+  const a = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < w * h; i++) a[i] = img[i * 4 + 3];
+  for (let y = 1; y < h - 1; y++) {
+    if ((y & 63) === 0) await idle();
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      img[i * 4 + 3] = (a[i - w - 1] + a[i - w] + a[i - w + 1] + a[i - 1] + a[i] + a[i + 1] + a[i + w - 1] + a[i + w] + a[i + w + 1]) / 9;
+    }
+  }
+}
+
+
+
+/* =================================================================== *
+ *  Wind control
+ * =================================================================== */
+// ang = direction the wind blows TO (y = north). Default: NE trade wind -> blows to SW.
+let ang = Math.atan2(-1, -1), target = ang, live = false;
+// Two ways to steer:
+//  1) the wind indicator is a dial: grab the arrow and point it where the wind should blow
+//  2) anywhere else: the wind comes from where the cursor / finger is (relative to the islands)
+const dial = $('rosewrap');
+let dragging = false;
+let tapPrev = 0, gesture = false;                               // true while zooming / panning: those movements must not steer the wind
+function aimFrom(x, y) {
+  if (!live || dragging || gesture) return;
+  const dx = innerWidth / 2 - x, dy = innerHeight / 2 - y;
+  if (dx * dx + dy * dy < 900) return;
+  target = Math.atan2(-dy, dx);
+}
+function aimDial(x, y) {
+  const r = dial.getBoundingClientRect(), dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+  if (dx * dx + dy * dy < 16) return;
+  target = Math.atan2(-dy, dx);                    // the arrow points to the pointer = wind blows that way
+}
+function overDial(x, y) {
+  const r = dial.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = Math.max(44, r.width * 1.1);
+  return (x - cx) ** 2 + (y - cy) ** 2 < R * R;
+}
+dial.addEventListener('pointerdown', e => {
+  if (!live) return;
+  dragging = true; dial.classList.add('grab'); $('rose').classList.add('used');
+  try { dial.setPointerCapture(e.pointerId); } catch (_) {}
+  aimDial(e.clientX, e.clientY); e.preventDefault(); e.stopPropagation();
+});
+dial.addEventListener('pointermove', e => { if (dragging) { aimDial(e.clientX, e.clientY); e.stopPropagation(); } });
+const endDrag = () => { dragging = false; dial.classList.remove('grab'); };
+dial.addEventListener('pointerup', endDrag); dial.addEventListener('pointercancel', endDrag); dial.addEventListener('lostpointercapture', endDrag);
+addEventListener('pointermove', e => {
+  if (dragging) return;
+  const near = live && e.pointerType !== 'touch' && overDial(e.clientX, e.clientY);
+  dial.classList.toggle('hover', near);
+  if (near) return;                                // hovering the dial: wait for a grab
+  if (e.pointerType !== 'touch' || e.buttons || e.pressure > 0) aimFrom(e.clientX, e.clientY);
+}, { passive: true });
+addEventListener('pointerdown', e => {
+  if (e.target.closest && (e.target.closest('#sound') || e.target.closest('#rosewrap') || e.target.closest('#zoomctl'))) return;
+  if (!ptrs.size) tapPrev = target; aimFrom(e.clientX, e.clientY);
+}, { passive: true });
+addEventListener('keydown', e => {
+  if (!live) return;
+  const k = e.key;
+  if (k === 'ArrowLeft' || k === 'Left' || k === 'ArrowUp' || k === 'Up') { target += Math.PI / 6; e.preventDefault(); }          // 30° counter-clockwise
+  if (k === 'ArrowRight' || k === 'Right' || k === 'ArrowDown' || k === 'Down') { target -= Math.PI / 6; e.preventDefault(); }  // 30° clockwise
+});
+/* ---- zoom (after the story): wheel / pinch / + and - / double tap; drag to move around ---- */
+const view = { z: 1, x: .5, y: .5 }, vt = { z: 1, x: .5, y: .5 }, ZMAX = 5;
+function clampView(v) { const h = .5 / v.z; v.x = Math.min(1 - h, Math.max(h, v.x)); v.y = Math.min(1 - h, Math.max(h, v.y)); }
+let glide = false, lastIn = performance.now();     // glide = the slow, calm way back to the overview
+const markIn = () => { lastIn = performance.now(); glide = false; };
+function stepView(dt) {
+  clampView(vt); const k = 1 - Math.exp(-dt * (glide ? 1.5 : 7));
+  view.z += (vt.z - view.z) * k; view.x += (vt.x - view.x) * k; view.y += (vt.y - view.y) * k; clampView(view);
+}
+function zoomUi() {
+  $('zin').setAttribute('aria-disabled', vt.z >= ZMAX - .01); $('zout').setAttribute('aria-disabled', vt.z <= 1.01);
+  const away = vt.z > 1.05, h = $('zhome'); h.classList.toggle('on', away); h.tabIndex = away ? 0 : -1; h.setAttribute('aria-hidden', away ? 'false' : 'true');   // the way back appears only when it is needed
+}
+function zoomAt(px, py, factor) {                  // the point under (px, py) stays where it is
+  const u = px / innerWidth - .5, v = (1 - py / innerHeight) - .5, nz = Math.min(ZMAX, Math.max(1, vt.z * factor));
+  vt.x += u / vt.z - u / nz; vt.y += v / vt.z - v / nz; vt.z = nz; clampView(vt); zoomUi();
+}
+const zoomReset = () => { vt.z = 1; vt.x = vt.y = .5; zoomUi(); };
+function panBy(dx, dy) { vt.x -= dx / innerWidth / vt.z; vt.y += dy / innerHeight / vt.z; clampView(vt); }
+$('zhome').addEventListener('click', () => { if (live) { markIn(); zoomReset(); } });
+$('zin').addEventListener('click', () => { if (live) { markIn(); zoomAt(innerWidth / 2, innerHeight / 2, 1.5); } });
+$('zout').addEventListener('click', () => { if (live) { markIn(); zoomAt(innerWidth / 2, innerHeight / 2, 1 / 1.5); } });
+addEventListener('wheel', e => {
+  if (!live) return;
+  e.preventDefault(); markIn();
+  zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.deltaMode === 1 ? .05 : e.ctrlKey ? .01 : .0016)));
+}, { passive: false });
+const ptrs = new Map(); let lastTap = { t: 0, x: 0, y: 0 }, panning = false;
+const onUi = e => e.target.closest && (e.target.closest('#sound') || e.target.closest('#rosewrap') || e.target.closest('#zoomctl'));
+addEventListener('pointerdown', e => {
+  if (!live || onUi(e)) return;
+  markIn();
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
+  if (ptrs.size > 1) { gesture = true; target = tapPrev; }     // a second finger = pinch: undo the wind change the first finger caused
+}, { passive: true });
+addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (ptrs.size >= 2) {                            // pinch: zoom around the midpoint, and follow it
+    const [a, b] = [...ptrs.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y), mx0 = (a.x + b.x) / 2, my0 = (a.y + b.y) / 2;
+    p.x = e.clientX; p.y = e.clientY;
+    const d1 = Math.hypot(a.x - b.x, a.y - b.y), mx1 = (a.x + b.x) / 2, my1 = (a.y + b.y) / 2;
+    if (d0 > 8) zoomAt(mx1, my1, d1 / d0);
+    panBy(mx1 - mx0, my1 - my0); return;
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if (!panning && vt.z > 1.02 && (e.pointerType === 'touch' || e.buttons) && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 8) { panning = true; gesture = true; target = tapPrev; }
+  if (panning) panBy(dx, dy);
+}, { passive: true });
+setInterval(() => { if (live && vt.z > 1.05 && !ptrs.size && performance.now() - lastIn > 25000) { glide = true; zoomReset(); } }, 1000);   // lost in the map? after 25 s of quiet it glides back by itself
+const upPtr = e => {
+  const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(e.pointerId);
+  const tap = performance.now() - p.t < 350 && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 12 && !gesture;
+  if (tap) {                                       // double tap / double click: in and out
+    const n = performance.now();
+    if (n - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) { vt.z > 1.3 ? zoomReset() : zoomAt(e.clientX, e.clientY, 3); lastTap.t = 0; }
+    else lastTap = { t: n, x: e.clientX, y: e.clientY };
+  }
+  if (!ptrs.size) { panning = false; gesture = false; }
+};
+addEventListener('pointerup', upPtr); addEventListener('pointercancel', upPtr);
+addEventListener('keydown', e => {
+  if (!live || e.ctrlKey || e.metaKey || e.altKey) return;
+  markIn();
+  if (e.key === '+' || e.key === '=') { zoomAt(innerWidth / 2, innerHeight / 2, 1.4); e.preventDefault(); }
+  else if (e.key === '-' || e.key === '_') { zoomAt(innerWidth / 2, innerHeight / 2, 1 / 1.4); e.preventDefault(); }
+  else if (e.key === '0') { zoomReset(); e.preventDefault(); }
+});
+function updateNeedle() {                          // the arrow shows the chosen direction at once; the flow follows softly
+  const deg = (Math.atan2(-Math.cos(target), -Math.sin(target)) * 180 / Math.PI + 360) % 360;
+  const tr = `rotate(${deg.toFixed(2)})`;
+  if (tr !== lastTr) { lastTr = tr; needle.setAttribute('transform', tr); }   // touch the SVG only when the arrow really moves (not 60 times a second)
+  const d = Math.round(deg) % 360;
+  if (d !== lastDeg) { lastDeg = d; dial.setAttribute('aria-valuenow', d); dial.setAttribute('aria-valuetext', I18N[LANG].windFrom(d)); }
+}
+let lastDeg = -1, lastTr = '';
+
+/* =================================================================== *
+ *  WebGL simulation
+ * =================================================================== */
+const canvas = $('sim');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
+const hasF32 = !!(gl && gl.getExtension('EXT_color_buffer_float'));
+const hasF16 = !!(gl && (hasF32 || gl.getExtension('EXT_color_buffer_half_float')));
+
+const VS = `#version 300 es
+in vec2 aPos; out vec2 vUv;
+void main(){ vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
+
+const COMMON = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+const vec2 C[9] = vec2[9](vec2(0,0),vec2(1,0),vec2(0,1),vec2(-1,0),vec2(0,-1),vec2(1,1),vec2(-1,1),vec2(-1,-1),vec2(1,-1));
+const float W[9] = float[9](4.0/9.0,1.0/9.0,1.0/9.0,1.0/9.0,1.0/9.0,1.0/36.0,1.0/36.0,1.0/36.0,1.0/36.0);
+const int OPP[9] = int[9](0,3,4,1,2,7,8,5,6);
+// populations are stored as deviation from rest weights (f - w): keeps half-float precision usable
+float geq(int i, float rho, vec2 u){ float cu = dot(C[i], u); return W[i] * ((rho - 1.0) + rho * (3.0*cu + 4.5*cu*cu - 1.5*dot(u,u))); }
+`;
+
+const FS_INIT = COMMON + `
+uniform vec2 uU; uniform sampler2D uMask;
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
+float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 u = uU * (1.0 + 0.04 * (h(vec2(p)) - 0.5));
+  if (texelFetch(uMask, p, 0).r > 0.5) u = vec2(0);
+  float g[9]; for (int i = 0; i < 9; i++) g[i] = geq(i, 1.0, u);
+  o0 = vec4(g[0],g[1],g[2],g[3]); o1 = vec4(g[4],g[5],g[6],g[7]); o2 = vec4(g[8], u, 1.0);
+}`;
+
+const FS_LBM = COMMON + `
+uniform sampler2D uF0, uF1, uF2; uniform highp usampler2D uNb;
+uniform vec2 uU; uniform float uTau0, uCs2, uSponge; uniform ivec2 uSize;
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  // one fetch instead of nine: bit 0 = this cell is land, bit i = the upstream neighbour p - C[i] is land
+  uint nb = texelFetch(uNb, p, 0).r;
+  if ((nb & 1u) != 0u) { o0 = vec4(0); o1 = vec4(0); o2 = vec4(0,0,0,1); return; }
+  float g[9];
+  if (p.x == 0 || p.y == 0 || p.x == uSize.x-1 || p.y == uSize.y-1) {
+    for (int i = 0; i < 9; i++) g[i] = geq(i, 1.0, uU);
+    o0 = vec4(g[0],g[1],g[2],g[3]); o1 = vec4(g[4],g[5],g[6],g[7]); o2 = vec4(g[8], uU, 1.0); return;
+  }
+  vec4 a = texelFetch(uF0, p, 0), b = texelFetch(uF1, p, 0), c = texelFetch(uF2, p, 0);
+  // pull streaming + half-way bounce-back, written out per direction (land upstream -> own opposite population)
+  g[0] = a.x;
+  g[1] = (nb &   2u) != 0u ? a.w : texelFetch(uF0, p + ivec2(-1, 0), 0).y;
+  g[2] = (nb &   4u) != 0u ? b.x : texelFetch(uF0, p + ivec2( 0,-1), 0).z;
+  g[3] = (nb &   8u) != 0u ? a.y : texelFetch(uF0, p + ivec2( 1, 0), 0).w;
+  g[4] = (nb &  16u) != 0u ? a.z : texelFetch(uF1, p + ivec2( 0, 1), 0).x;
+  g[5] = (nb &  32u) != 0u ? b.w : texelFetch(uF1, p + ivec2(-1,-1), 0).y;
+  g[6] = (nb &  64u) != 0u ? c.x : texelFetch(uF1, p + ivec2( 1,-1), 0).z;
+  g[7] = (nb & 128u) != 0u ? b.y : texelFetch(uF1, p + ivec2( 1, 1), 0).w;
+  g[8] = (nb & 256u) != 0u ? b.z : texelFetch(uF2, p + ivec2(-1, 1), 0).x;
+  float rho = 1.0; vec2 j = vec2(0);
+  for (int i = 0; i < 9; i++) { rho += g[i]; j += C[i] * g[i]; }
+  rho = clamp(rho, 0.7, 1.4);
+  vec2 u = j / rho; float um = length(u); if (um > 0.28) u *= 0.28 / um;
+  float eq[9]; float pxx = 0.0, pyy = 0.0, pxy = 0.0;
+  for (int i = 0; i < 9; i++) {
+    eq[i] = geq(i, rho, u); float d = g[i] - eq[i];
+    pxx += C[i].x*C[i].x*d; pyy += C[i].y*C[i].y*d; pxy += C[i].x*C[i].y*d;
+  }
+  // Smagorinsky LES: local eddy viscosity keeps high-Re shedding stable
+  float Q = sqrt(pxx*pxx + pyy*pyy + 2.0*pxy*pxy);
+  float tau = 0.5 * (uTau0 + sqrt(uTau0*uTau0 + 25.456 * uCs2 * Q / rho));
+  float om = 1.0 / tau;
+  float dist = float(min(min(p.x, p.y), min(uSize.x-1-p.x, uSize.y-1-p.y)));
+  for (int i = 0; i < 9; i++) g[i] = g[i] - om * (g[i] - eq[i]);
+  if (dist < uSponge) {                               // the sponge layer near the edges only (~1/6 of the cells)
+    float sp = 0.14 * pow(1.0 - dist / uSponge, 2.0);
+    for (int i = 0; i < 9; i++) g[i] = mix(g[i], geq(i, 1.0, uU), sp);
+  }
+  o0 = vec4(g[0],g[1],g[2],g[3]); o1 = vec4(g[4],g[5],g[6],g[7]); o2 = vec4(g[8], u, rho);
+}`;
+
+const FS_VIS = COMMON + `
+uniform sampler2D uF2; uniform ivec2 uSize; out vec4 o;
+vec2 U(ivec2 q){ return texelFetch(uF2, clamp(q, ivec2(0), uSize - 1), 0).yz; }
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 r = U(p + ivec2(1,0)), l = U(p - ivec2(1,0)), t = U(p + ivec2(0,1)), b = U(p - ivec2(0,1));
+  float w = 0.5 * ((r.y - l.y) - (t.x - b.x));
+  o = vec4(w, length(U(p)), 0.0, 1.0);
+}`;
+
+
+const FS_DYE = COMMON + `
+uniform sampler2D uDye, uF2, uSrc; uniform vec2 uSim, uDir; uniform float uAdv, uDecay, uFront, uAmp, uAsp;
+in vec2 vUv; out vec4 o;
+vec2 vel(vec2 uv){
+  vec2 x = uv * uSim - 0.5; vec2 f = fract(x); ivec2 i = ivec2(floor(x)); ivec2 m = ivec2(uSim) - 1;
+  vec2 a = texelFetch(uF2, clamp(i, ivec2(0), m), 0).yz;
+  vec2 b = texelFetch(uF2, clamp(i + ivec2(1,0), ivec2(0), m), 0).yz;
+  vec2 c = texelFetch(uF2, clamp(i + ivec2(0,1), ivec2(0), m), 0).yz;
+  vec2 d = texelFetch(uF2, clamp(i + ivec2(1,1), ivec2(0), m), 0).yz;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void main(){
+  vec2 u1 = vel(vUv);
+  vec2 u2 = vel(vUv - 0.5 * u1 * uAdv / uSim);
+  float d = texture(uDye, vUv - u2 * uAdv / uSim).r * uDecay;
+  // the wind front travels across the archipelago: upwind islands start first
+  float proj = dot((vUv - 0.5) * vec2(uAsp, 1.0), uDir);
+  float gate = 1.0 - smoothstep(uFront - 0.04, uFront + 0.04, proj);
+  d = max(d, texture(uSrc, vUv).r * gate * uAmp);
+  o = vec4(d, 0.0, 0.0, 1.0);
+}`;
+
+const FS_SHOW = COMMON + `
+uniform sampler2D uVis, uDye, uLand; uniform vec4 uRect; uniform vec2 uRes; uniform float uLod;
+uniform float uVs, uSs, uOcean, uLandR, uGlow, uTime, uClose, uCloseA; uniform vec3 uView;   // zoom, centre.xy (scene uv)
+in vec2 vUv; out vec4 o;
+float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+vec4 land(vec2 uv){
+  vec2 l = (uv - uRect.xy) / (uRect.zw - uRect.xy);
+  if (any(lessThan(l, vec2(0))) || any(greaterThan(l, vec2(1)))) return vec4(0);
+  return texture(uLand, l);
+}
+void main(){
+  vec2 suv = (vUv - 0.5) / uView.x + uView.yz;        // screen -> scene: zoom and pan
+  vec2 q = (suv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
+  float r = length(q);
+  vec4 v = texture(uVis, suv);
+  float dye = texture(uDye, suv).r;
+  vec2 ed = min(suv, 1.0 - suv) * vec2(uRes.x / uRes.y, 1.0);
+  float edge = smoothstep(0.035, 0.11, min(ed.x, ed.y));
+  float w = v.x * uVs * edge, spd = v.y * uSs;
+
+  // ocean: deep blue gradient that opens softly from the centre
+  vec3 col = mix(vec3(0.006, 0.018, 0.040), vec3(0.020, 0.060, 0.102), smoothstep(0.2, 1.3, spd));
+  col *= 1.0 - 0.40 * smoothstep(0.30, 1.25, r);
+  col *= 1.0 - smoothstep(uOcean - 0.55, uOcean, r);
+
+  // flow: only where the wind has carried its "smoke"
+  // the flow grid is much coarser than the map: soften its stair-stepped rim along the true coast
+  vec2 ll = (suv - uRect.xy) / (uRect.zw - uRect.xy);
+  float nearLand = all(greaterThan(ll, vec2(0))) && all(lessThan(ll, vec2(1))) ? smoothstep(0.0, 0.35, textureLod(uLand, ll, uLod).a) : 0.0;
+  float cov = smoothstep(0.02, 0.55, dye) * edge * (1.0 - 0.8 * nearLand);
+  float a = 1.0 - exp(-abs(w));
+  vec3 cp = vec3(0.30, 0.66, 0.74), cn = vec3(0.86, 0.62, 0.50);
+  col += (w > 0.0 ? cp : cn) * a * a * 0.58 * cov;
+  col = mix(col, vec3(0.86, 0.91, 0.95), smoothstep(0.05, 1.0, dye) * edge * 0.36 * (1.0 - 0.85 * nearLand));
+
+  // islands, drawn outward from the centre
+  float lr = 1.0 - smoothstep(uLandR - 0.05, uLandR, r);
+  vec2 sh = vec2(-0.0016 * uRes.y / uRes.x, 0.0024);
+  col *= 1.0 - 0.45 * land(suv + sh).a * lr;
+  vec4 L = land(suv);
+  col = mix(col, L.rgb, L.a * lr);
+  float front = exp(-pow((r - uLandR + 0.03) / 0.035, 2.0));
+  float coast = clamp(L.a * (1.0 - L.a) * 4.0, 0.0, 1.0);
+  col += vec3(0.85, 0.70, 0.46) * (coast * 0.9 + L.a * 0.18) * front * uGlow;
+
+  // the ending: the picture closes softly back into the centre it came from, with a faint warm rim
+  col *= 1.0 - smoothstep(uClose - 0.6, uClose, r);
+  col += vec3(0.85, 0.72, 0.50) * 0.05 * exp(-pow((r - uClose + 0.3) / 0.12, 2.0)) * uCloseA;
+  col += (h(gl_FragCoord.xy + uTime) - 0.5) / 255.0;
+  o = vec4(max(col, 0.0), 1.0);
+}`;
+
+let P = null, S = null, glOK = false, qual = 1, slowFrames = 0, upQ = 0, lastUp = 0;
+const qParam = +((location.search.match(/[?&]q=([\d.]+)/) || [])[1] || 0); if (qParam >= .4 && qParam <= 2.5) qual = qParam;   // ?q=1.5 forces a grid quality (tests)
+let landTex = null, satDone = false;
+const U0 = 0.10, NU = 0.0040, TAU0 = 0.5 + 3 * NU;
+let stepsPerSec = coarse ? 170 : 250, acc = 0, ema = 16.7;
+const MAXSTEP = coarse ? 6 : 9;
+
+function compile(fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.bindAttribLocation(p, 0, 'aPos'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const cache = {};
+  return { p, u: n => (n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(p, n))) };
+}
+function tex(w, h, internal, format, type, filter, data) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, data || null);
+  return t;
+}
+function fbo(texs) {
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  texs.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+  gl.drawBuffers(texs.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+  return { f, t: texs, ok: gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE };
+}
+function bindTex(prog, name, t, unit) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(prog.u(name), unit); }
+const draw = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+function uploadLand() {
+  if (landTex) gl.deleteTexture(landTex);
+  landTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, landTex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, landCanvas);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+
+function buildMasks(W, H, s) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(landCanvas, (LB.x0 - CENTER.x) / s + W / 2, (LB.y0 - CENTER.y) / s + H / 2, (LB.x1 - LB.x0) / s, (LB.y1 - LB.y0) / s);
+  const a = x.getImageData(0, 0, W, H).data;
+  const mask = new Uint8Array(W * H), src = new Uint8Array(W * H);
+  for (let gy = 0; gy < H; gy++) { const cy = H - 1 - gy; for (let gx = 0; gx < W; gx++) mask[gy * W + gx] = a[(cy * W + gx) * 4 + 3] > 120 ? 255 : 0; }
+  for (let gx = 0; gx < W; gx++) { mask[gx] = 0; mask[(H - 1) * W + gx] = 0; }
+  for (let gy = 0; gy < H; gy++) { mask[gy * W] = 0; mask[gy * W + W - 1] = 0; }
+  const R = 2, tmp = new Uint8Array(W * H);                     // dye source = thin ring around every island
+  for (let gy = 0; gy < H; gy++) for (let gx = R; gx < W - R; gx++) { const i = gy * W + gx; let m = 0; for (let o = -R; o <= R; o++) m |= mask[i + o]; tmp[i] = m; }
+  for (let gy = R; gy < H - R; gy++) for (let gx = 0; gx < W; gx++) { const i = gy * W + gx; if (mask[i]) continue; let m = 0; for (let o = -R; o <= R; o++) m |= tmp[i + o * W]; src[i] = m ? 255 : 0; }
+  // per cell: bit 0 = land here, bit i (1..8) = the neighbour the population i streams from (p - C[i]) is land
+  const nb = new Uint16Array(W * H), CX = [0, 1, 0, -1, 0, 1, -1, -1, 1], CY = [0, 0, 1, 0, -1, 1, 1, -1, -1];
+  for (let gy = 1; gy < H - 1; gy++) for (let gx = 1; gx < W - 1; gx++) {
+    const i = gy * W + gx; let m = mask[i] ? 1 : 0;
+    for (let k = 1; k < 9; k++) if (mask[i - CY[k] * W - CX[k]]) m |= 1 << k;
+    nb[i] = m;
+  }
+  return { mask, src, nb };
+}
+
+function sizeCanvas() {
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = innerWidth, h = innerHeight, maxPx = coarse ? 3.2e6 : 6.0e6;
+  if (w * h * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (w * h));
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+}
+
+function setupGrid() {
+  const cw = canvas.width, ch = canvas.height, aspect = cw / ch;
+  const N = (coarse ? 280000 : 640000) * qual;
+  let W = Math.round(Math.sqrt(N * aspect)), H = Math.round(N / W);
+  W = Math.max(64, Math.min(W, cw)); H = Math.max(64, Math.min(H, ch));
+  const s = Math.max(CW / (FIT * W), CH / (FIT * H));
+  if (S) {
+    [...S.A.t, ...S.B.t, S.mask, S.src, S.nb, S.vis.t[0], S.dA.t[0], S.dB.t[0]].forEach(t => gl.deleteTexture(t));
+    [S.A.f, S.B.f, S.vis.f, S.dA.f, S.dB.f].forEach(f => gl.deleteFramebuffer(f));
+  }
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  const { mask, src, nb } = buildMasks(W, H, s);
+  const maskT = tex(W, H, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.NEAREST, mask);
+  const nbT = tex(W, H, gl.R16UI, gl.RED_INTEGER, gl.UNSIGNED_SHORT, gl.NEAREST, nb);
+  const srcT = tex(W, H, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR, src);
+  let fmt = hasF32 ? [gl.RGBA32F, gl.FLOAT] : [gl.RGBA16F, gl.HALF_FLOAT];
+  const mk = () => fbo([0, 1, 2].map(() => tex(W, H, fmt[0], gl.RGBA, fmt[1], gl.NEAREST)));
+  let A = mk(), B = mk();
+  if (!A.ok || !B.ok) { fmt = [gl.RGBA16F, gl.HALF_FLOAT]; A = mk(); B = mk(); if (!A.ok || !B.ok) throw new Error('no float render targets'); }
+  const vis = fbo([tex(W, H, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR)]);
+  const ds = coarse ? 1.5 : 2.0;
+  const DW = Math.min(cw, Math.round(W * ds)), DH = Math.min(ch, Math.round(H * ds));
+  const dA = fbo([tex(DW, DH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR)]);
+  const dB = fbo([tex(DW, DH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR)]);
+  [dA, dB].forEach(d => { gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, DW, DH); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); });
+  const u = mx => ((mx - CENTER.x) / s + W / 2) / W, v = my => ((CENTER.y - my) / s + H / 2) / H;
+  const rmax = Math.hypot(CW / s / 2, CH / s / 2) / H;
+  S = { W, H, s, A, B, mask: maskT, src: srcT, nb: nbT, vis, dA, dB, DW, DH,
+        rect: [u(LB.x0), v(LB.y1), u(LB.x1), v(LB.y0)], rmax, rcorner: Math.hypot(aspect / 2, .5) };
+  gl.bindFramebuffer(gl.FRAMEBUFFER, A.f); gl.viewport(0, 0, W, H);
+  gl.useProgram(P.init.p);
+  gl.uniform2f(P.init.u('uU'), U0 * Math.cos(ang), U0 * Math.sin(ang));
+  bindTex(P.init, 'uMask', maskT, 0);
+  draw();
+}
+function refreshMasks() {
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  const { mask, src, nb } = buildMasks(S.W, S.H, S.s);
+  gl.bindTexture(gl.TEXTURE_2D, S.mask); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, S.W, S.H, gl.RED, gl.UNSIGNED_BYTE, mask);
+  gl.bindTexture(gl.TEXTURE_2D, S.nb); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, S.W, S.H, gl.RED_INTEGER, gl.UNSIGNED_SHORT, nb);
+  gl.bindTexture(gl.TEXTURE_2D, S.src); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, S.W, S.H, gl.RED, gl.UNSIGNED_BYTE, src);
+}
+
+function initGL() {
+  if (!gl || !hasF16) return false;
+  try {
+    P = { init: compile(FS_INIT), lbm: compile(FS_LBM), vis: compile(FS_VIS), dye: compile(FS_DYE), show: compile(FS_SHOW) };
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    sizeCanvas(); setupGrid(); uploadLand();
+    return true;
+  } catch (e) { console.error(e); return false; }
+}
+
+function step(n) {
+  const prog = P.lbm; gl.useProgram(prog.p); gl.viewport(0, 0, S.W, S.H);
+  gl.uniform2f(prog.u('uU'), U0 * Math.cos(ang), U0 * Math.sin(ang));
+  gl.uniform1f(prog.u('uTau0'), TAU0); gl.uniform1f(prog.u('uCs2'), 0.14 * 0.14);
+  gl.uniform1f(prog.u('uSponge'), Math.max(10, Math.round(Math.min(S.W, S.H) * 0.045)));
+  gl.uniform2i(prog.u('uSize'), S.W, S.H);
+  for (let k = 0; k < n; k++) {
+    bindTex(prog, 'uF0', S.A.t[0], 0); bindTex(prog, 'uF1', S.A.t[1], 1); bindTex(prog, 'uF2', S.A.t[2], 2); bindTex(prog, 'uNb', S.nb, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, S.B.f); draw();
+    const t = S.A; S.A = S.B; S.B = t;
+  }
+}
+
+function render(dt, frames) {
+  if (T > 4 && frames % 30 === 0) {                       // adapt the work to the device
+    if (ema > 26 && stepsPerSec > 110) stepsPerSec *= 0.88;
+    else if (ema < 18.5 && stepsPerSec < (coarse ? 200 : 280)) stepsPerSec *= 1.03;
+  }
+  // a device with room to spare: while the flow has not yet arrived (nobody sees a reset), the grid grows finer, once or twice
+  if (T > 6 && T < 30 && frames % 30 === 0 && upQ < (coarse ? 1 : 2) && T - lastUp > 5 && ema < 18.5 && stepsPerSec >= (coarse ? 195 : 270)) {
+    upQ++; lastUp = T; qual *= 1.4; slowFrames = 0;
+    try { setupGrid(); } catch (e) { console.error(e); qual /= 1.4; try { setupGrid(); } catch (e2) {} }
+    return;
+  }
+  // a device that still can't keep up: lower the grid resolution (max. twice)
+  if (T > 8 && ema > 32 && stepsPerSec <= 115) slowFrames++; else slowFrames = Math.max(0, slowFrames - 1);
+  if (slowFrames > 120 && qual > 0.45) { qual *= 0.7; slowFrames = 0; try { setupGrid(); } catch (e) { console.error(e); } return; }
+  acc += stepsPerSec * dt;
+  const n = Math.min(Math.floor(acc), MAXSTEP); acc -= n; if (acc > 2) acc = 0;
+  if (n > 0) step(n);
+
+  gl.useProgram(P.vis.p); gl.viewport(0, 0, S.W, S.H);
+  gl.uniform2i(P.vis.u('uSize'), S.W, S.H);
+  bindTex(P.vis, 'uF2', S.A.t[2], 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, S.vis.f); draw();
+
+  const asp = canvas.width / canvas.height, rf = S.rmax * 1.15;
+  const dp = P.dye; gl.useProgram(dp.p); gl.viewport(0, 0, S.DW, S.DH);
+  gl.uniform2f(dp.u('uSim'), S.W, S.H); gl.uniform1f(dp.u('uAdv'), n);
+  gl.uniform1f(dp.u('uDecay'), Math.exp(-n / 3200));
+  gl.uniform2f(dp.u('uDir'), Math.cos(ang), Math.sin(ang));
+  gl.uniform1f(dp.u('uFront'), -rf + slow(phase(TL.wind[0], TL.wind[1])) * 2 * rf);
+  gl.uniform1f(dp.u('uAmp'), smooth(phase(TL.wind[0], TL.wind[0] + 6)));
+  gl.uniform1f(dp.u('uAsp'), asp);
+  bindTex(dp, 'uDye', S.dA.t[0], 0); bindTex(dp, 'uF2', S.A.t[2], 1); bindTex(dp, 'uSrc', S.src, 2);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, S.dB.f); draw();
+  { const t = S.dA; S.dA = S.dB; S.dB = t; }
+
+  const sp = P.show; gl.useProgram(sp.p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
+  bindTex(sp, 'uVis', S.vis.t[0], 0); bindTex(sp, 'uDye', S.dA.t[0], 1); bindTex(sp, 'uLand', landTex, 2);
+  gl.uniform4f(sp.u('uRect'), ...S.rect);
+  gl.uniform1f(sp.u('uLod'), Math.max(0, Math.log2(S.s * N2 * 256 * 2.2)));   // ~2 flow cells, in map texels
+  gl.uniform2f(sp.u('uRes'), canvas.width, canvas.height);
+  gl.uniform1f(sp.u('uVs'), 5.0 / U0 * (S.H / 420));
+  gl.uniform1f(sp.u('uSs'), 1.0 / U0);
+  gl.uniform1f(sp.u('uOcean'), slow(phase(TL.ocean[0], TL.ocean[1])) * (S.rcorner + 0.6));
+  gl.uniform1f(sp.u('uLandR'), slow(phase(TL.isl[0], TL.isl[1])) * (S.rmax + 0.1));
+  gl.uniform1f(sp.u('uGlow'), smooth(phase(TL.isl[0], TL.isl[0] + 1)) * (1 - smooth(phase(TL.isl[1] - 1, TL.isl[1] + 5))));
+  gl.uniform1f(sp.u('uTime'), frames % 997);
+  stepView(dt); gl.uniform3f(sp.u('uView'), view.z, view.x, view.y);
+  const cl = slow(phase(TL.fade[0], TL.fade[1]));
+  gl.uniform1f(sp.u('uClose'), (1 - cl) * (S.rcorner + 0.7));
+  gl.uniform1f(sp.u('uCloseA'), Math.sin(Math.PI * cl));
+  draw();
+}
+
+/* =================================================================== *
+ *  Fallback without WebGL2: still image + the same text choreography
+ * =================================================================== */
+function staticFallback() {
+  canvas.style.display = 'none';
+  const c = $('fallback'); c.style.display = 'block';
+  const paint = () => {
+    c.width = innerWidth; c.height = innerHeight;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, Math.max(c.width, c.height) * .7);
+    g.addColorStop(0, '#0a2236'); g.addColorStop(1, '#02060b');
+    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+    const s = Math.max(CW / (FIT * c.width), CH / (FIT * c.height));
+    x.drawImage(landCanvas, (LB.x0 - CENTER.x) / s + c.width / 2, (LB.y0 - CENTER.y) / s + c.height / 2, (LB.x1 - LB.x0) / s, (LB.y1 - LB.y0) / s);
+  };
+  paint(); addEventListener('resize', paint);
+
+}
+
+/* =================================================================== *
+ *  Start
+ * =================================================================== */
+landCanvas = proceduralLand();
+glOK = initGL();
+if (!glOK) staticFallback();
+// mobile GPUs may drop the context (backgrounding, memory pressure): pause, then rebuild
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); glOK = false; }, false);
+canvas.addEventListener('webglcontextrestored', () => { landTex = null; S = null; glOK = initGL(); if (!glOK) staticFallback(); }, false);
+
+satelliteLand().then(c => {
+  satDone = true;
+  if (c && T < TL.isl[0] - 0.5) {                     // only swap while the islands are still hidden
+    landCanvas = c;
+    if (glOK) { uploadLand(); refreshMasks(); }
+  } else if (!c || T >= TL.isl[0] - 0.5) {
+    $('cr-img').textContent = I18N[LANG].terrain;
+  }
+}).catch(() => {});
+
+let rsT = 0;
+const onResize = () => {
+  clearTimeout(rsT);
+  rsT = setTimeout(() => {
+    if (!glOK) return;
+    const oldA = canvas.width / canvas.height;
+    sizeCanvas();
+    // small changes (mobile URL bar, scrollbars) keep the running flow; real format changes rebuild it
+    if (Math.abs(canvas.width / canvas.height - oldA) / oldA < 0.12) return;
+    try { setupGrid(); } catch (e) { console.error(e); glOK = false; staticFallback(); }
+  }, 250);
+};
+addEventListener('resize', onResize);
+addEventListener('orientationchange', onResize);
+
+let last = performance.now(), frames = 0, blacked = false;
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; frames++;
+  ema = ema * 0.93 + dt * 1000 * 0.07;
+  if (begun) T += dt;
+  if (begun) runOps();                            // nothing of the story shows before "Ready?"
+  let d = target - ang; d = Math.atan2(Math.sin(d), Math.cos(d));
+  ang += Math.max(-1.1 * dt, Math.min(1.1 * dt, d * (1 - Math.exp(-dt * 3.0))));   // follows within ~1–2 s
+  updateNeedle();
+  if (glOK && T < TL.fade[1] + 1) render(dt, frames);
+  else if (glOK && !blacked) { blacked = true; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+  requestAnimationFrame(loop);
+}
+updateNeedle();
+requestAnimationFrame(loop);
+
+const gate = $('gate');
+$('gatesub').innerHTML = '';
+// optional personal greeting: ...index.html?name=Anna  (or #name=Anna). Never read from the device, never sent anywhere.
+function visitorName() {
+  const m = location.search.match(/[?&]name=([^&#]*)/) || location.hash.match(/[#&]name=([^&#]*)/);
+  if (!m) return '';
+  let n = '';
+  try { n = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (_) { return ''; }
+  n = n.normalize ? n.normalize('NFC').replace(/\s+/g, ' ').trim() : n.replace(/\s+/g, ' ').trim();
+  if (!n || n.length > 24) return '';
+  let ok = /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F '.-]*$/.test(n);                // fallback: Latin letters only
+  try { ok = new RegExp("^\\p{L}[\\p{L}\\p{M} '\u2019.-]*$", 'u').test(n); } catch (_) {}   // normally: letters of any language
+  return ok ? n : '';                              // anything else (markup, digits, symbols) is dropped: "Hello." instead
+}
+function runGate() {
+  gate.classList.add('go');
+  const X = I18N[LANG], n = visitorName(), label = coarse ? X.tap : X.click;
+  const lines = [[$('gateq1'), X.hello(n), 130], [$('gateq2'), X.sound, 120], [$('gatesub'), label, 70]];
+  gate.setAttribute('aria-label', X.hello(n) + ' ' + X.sound + ' ' + label + X.enter);
+  let at = 900;                                  // typed one after the other; a click at any moment starts the show (and unlocks sound)
+  lines.forEach(([el, text, step], k) => {
+    el.textContent = text;                       // textContent only: nothing from the URL is ever treated as markup
+    const W = makeTyped(el); W.el.removeAttribute('aria-label');
+    if (reduce) { W.spans.forEach(sp => sp.classList.add('on')); return; }
+    setTimeout(() => caretAfter(W, -1), Math.max(0, at - 500));
+    let t = at;
+    W.spans.forEach((sp, i) => { t += step * (.7 + Math.random() * .7) + (text[i] === ' ' ? step * .6 : 0); const tt = t; setTimeout(() => { sp.classList.add('on'); caretAfter(W, i); }, tt); });
+    if (k < lines.length - 1) { setTimeout(() => W.caret.classList.add('off'), t + 350); at = t + (k === 0 ? 5700 : 800); }   // after "Hello!": at least 5 s of quiet to arrive
+    else setTimeout(() => gate.classList.add('done'), t + 600);
+  });
+  if (reduce) gate.classList.add('done');
+}
+function begin(e) {
+  if (begun || !langDone || performance.now() < armAt) return;
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  begun = true;
+  if (!userMuted) setSound(true);                // inside the gesture: sound is allowed now
+  gate.classList.add('out');
+  setTimeout(() => gate.remove(), 1600);
+}
+if (begun) gate.remove();
+else {
+  gate.addEventListener('click', begin);
+  gate.addEventListener('touchend', begin, { passive: false });
+  addEventListener('keydown', e => { if (!begun && langDone && (e.key === 'Enter' || e.key === ' ')) begin(e); });
+}
+// language first: two flags on black; ?lang=de|en skips the choice (links for friends)
+{
+  const pick = $('lang');
+  const choose = c => {
+    if (langDone) return; langDone = true; if (!hashT) setLang(c);
+    armAt = performance.now() + 900;             // a double click on the flag must not start the show
+    pick.classList.add('out'); setTimeout(() => pick.remove(), 1400);
+    setTimeout(runGate, 700);
+  };
+  const ql = (location.search.match(/[?&]lang=([a-z]{2})/i) || [])[1];
+  if (hashT) { langDone = true; pick.remove(); }
+  else if (ql && I18N[ql.toLowerCase()]) { pick.remove(); langDone = true; setLang(ql.toLowerCase()); runGate(); }
+  else {
+    pick.querySelectorAll('button').forEach(b => b.addEventListener('click', () => choose(b.dataset.lang)));
+    const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
+    const pref = langs.some(l => /^de/i.test(l)) ? 'de' : 'en';
+    setTimeout(() => { const b = pick.querySelector('[data-lang="' + pref + '"]'); if (b && !langDone) b.focus({ preventScroll: true }); }, 900);
+  }
+}
+document.documentElement.classList.add('ready');
+})();
+</script>
+</body>
+</html>

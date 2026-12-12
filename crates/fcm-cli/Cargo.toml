@@ -1,0 +1,19 @@
+[package]
+name = "fcm-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "freecfd-mesh"
+path = "src/main.rs"
+
+[dependencies]
+fcm-core = { path = "../fcm-core" }
+fcm-engine = { path = "../fcm-engine" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
